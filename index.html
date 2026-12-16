@@ -17,7 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
 <style>
   :root{
-    --panel:rgba(255,255,255,.94); --text:#111; --sub:#555; --accent:#1a73e8; --line:#e0287a; --hl:rgba(0,0,0,.06);
+    --panel:rgba(255,255,255,.94); --text:#111; --sub:#555; --accent:#1a73e8; --onAccent:#fff; --me:#1a73e8; --line:#e0287a; --hl:rgba(0,0,0,.06);
     --border:rgba(128,128,128,.35); --shadow:0 2px 10px rgba(0,0,0,.25);
   }
   .dark{ --panel:rgba(24,28,34,.94); --text:#f2f2f2; --sub:#aab; --accent:#5aa2ff; --hl:rgba(255,255,255,.08); }
@@ -47,7 +47,7 @@
 
   /* 上部：次の曲がり角（半透明・曲がる側に寄せる） */
   #turnCard{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;max-width:min(78vw,420px);
-    padding:8px 14px 8px 10px;display:none;align-items:center;gap:10px;background:rgba(26,115,232,.86);color:#fff;
+    padding:8px 14px 8px 10px;display:none;align-items:center;gap:10px;background:rgba(26,115,232,.86);background:color-mix(in srgb,var(--accent) 86%,transparent);color:var(--onAccent);
     border-radius:16px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:left .4s,right .4s,transform .4s}
   #turnCard.right{left:auto;right:10px}
   #turnCard.center{left:50%;transform:translateX(-50%)}
@@ -56,9 +56,20 @@
   #turnDist{font-size:22px;font-weight:800;line-height:1.1}
   #turnText{font-size:13.5px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-  #speedBox{left:10px;bottom:calc(var(--bot) + var(--dock));padding:8px 14px;text-align:center;min-width:76px}
+  #speedBox{left:10px;bottom:calc(var(--bot) + var(--dock));padding:8px 14px;text-align:center;min-width:76px;cursor:pointer;transition:background .3s,color .3s}
   #speed{font-size:36px;font-weight:800;line-height:1}
   #speedUnit{font-size:12px;color:var(--sub)}
+  #speedBox.warn{background:#ffd54f;color:#111}
+  #speedBox.over{background:#e53935;color:#fff}
+  #speedBox.warn #speedUnit,#speedBox.over #speedUnit{color:inherit;opacity:.8}
+  #speedBox.analog{padding:4px;min-width:0}
+  #gauge{display:none;width:104px;height:92px}
+  #speedBox.analog #gauge{display:block}
+  #speedBox.analog #digital{display:none}
+  #needle{transition:transform .9s linear;transform-origin:60px 60px}
+  /* 制限速度の標識（分かる区間だけ） */
+  #limit{position:absolute;top:-18px;right:-16px;width:38px;height:38px;border-radius:50%;background:#fff;border:4.5px solid #e53935;
+    color:#111;font-size:15px;font-weight:800;display:none;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.35);letter-spacing:-.5px}
 
   #status{left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + var(--dock));
     padding:6px 12px;font-size:13px;display:none;white-space:nowrap;max-width:calc(100vw - 190px);overflow:hidden;text-overflow:ellipsis}
@@ -71,13 +82,14 @@
   .btn.on{outline:3px solid var(--accent)}
   #recenter{display:none}
   /* 自分のアイコン（モードの絵・画像） */
-  .me{width:54px;height:54px;position:relative}
-  .me .badge{position:absolute;inset:7px;border-radius:50%;background:#fff;border:3px solid #1a73e8;display:flex;align-items:center;justify-content:center;
-    color:#1a73e8;box-shadow:0 2px 6px rgba(0,0,0,.35);overflow:hidden}
-  .me .badge svg{width:25px;height:25px}
+  .me{width:86px;height:86px;position:relative;cursor:pointer}
+  .me .badge{position:absolute;inset:9px;border-radius:50%;background:#fff;border:3.5px solid var(--me);display:flex;align-items:center;justify-content:center;
+    color:var(--me);box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden}
+  .me .badge svg{width:56px;height:56px}
   .me .badge img{width:100%;height:100%;object-fit:cover}
   .me .ptr{position:absolute;inset:0}
-  .me .ptr i{position:absolute;left:50%;top:-5px;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid #1a73e8}
+  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--me)}
+  .car{width:64px;height:64px;cursor:pointer}
   /* 設定シート */
   #settings{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;bottom:calc(var(--bot) - 20px);display:none;flex-direction:column;border-radius:20px;overflow:hidden}
   .setHead{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 6px 18px;font-size:18px}
@@ -87,10 +99,15 @@
   .setBody h3 small{font-weight:400}
   .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .tile{border:none;border-radius:16px;background:var(--hl);color:var(--text);padding:10px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:600;line-height:1.2}
-  .tile svg{width:32px;height:32px;color:var(--accent)}
-  .tile img{width:34px;height:34px;border-radius:50%;object-fit:cover}
-  .tile.sel{outline:3px solid var(--accent);background:rgba(26,115,232,.13)}
+  .tile{border:none;border-radius:16px;background:var(--hl);color:var(--text);padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;line-height:1.2}
+  .tile svg{width:46px;height:46px;color:var(--accent)}
+  .tile img{width:46px;height:46px;border-radius:50%;object-fit:cover}
+  .tile.sel{outline:3px solid var(--accent);background:rgba(26,115,232,.13);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+  .colors{display:flex;flex-wrap:wrap;gap:10px;padding:2px}
+  .sw{width:38px;height:38px;border-radius:50%;border:3px solid rgba(128,128,128,.35);padding:0}
+  .sw.sel{border:3px solid var(--text);box-shadow:0 0 0 3px var(--panel) inset}
+  .swCustom{position:relative;overflow:hidden;background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)}
+  .swCustom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
   .note{font-size:12px;color:var(--sub);margin:16px 2px 0}
   .linkBtn{border:none;background:none;color:var(--accent);font-size:13px;padding:8px 2px;font-weight:600}
   #toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.9);padding:10px 18px;border-radius:999px;
@@ -98,7 +115,7 @@
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .sheetOpen #turnCard{visibility:hidden}
   /* 音声：ONは青く塗る、OFFは赤い斜線（押せることは変わらないので色は薄くしない） */
-  #voiceBtn.voiceOn{background:var(--accent);color:#fff}
+  #voiceBtn.voiceOn{background:var(--accent);color:var(--onAccent)}
   /* 方位磁針（タップで 進行方向が上 ⇄ 北が上） */
   #compass svg{width:40px;height:40px;transition:transform .3s linear}
   #compass.northUp{outline:2px solid var(--border)}
@@ -117,7 +134,7 @@
   #micBtn{background:var(--hl);color:var(--text);display:none}
   #micBtn.listening{background:#e53935;color:#fff;animation:pulse 1s infinite}
   @keyframes pulse{50%{transform:scale(1.1)}}
-  #goSearch{background:var(--accent);color:#fff}
+  #goSearch{background:var(--accent);color:var(--onAccent)}
   #results{overflow-y:auto;max-height:46vh;-webkit-overflow-scrolling:touch}
   .res{padding:10px 8px;border-radius:12px;cursor:pointer}
   .res:active{background:var(--hl)}
@@ -149,15 +166,15 @@
   #goDemo{background:#e8eaed;color:#111}
   #ver{font-size:12px;color:#889}
 
-  .car{width:46px;height:46px}
   .flag{font-size:30px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
   /* 横向き：ボタンは2列、目的地は速度とボタンの間 */
   @media (orientation:landscape) and (max-height:560px){
     #buttons{display:grid;grid-template-columns:56px 56px;gap:8px;direction:rtl;bottom:var(--bot)}
     #buttons .btn{direction:ltr}
     #speedBox{bottom:var(--bot)}
+    #destCard{left:calc(env(safe-area-inset-left) + 128px)}
     #status{bottom:calc(var(--bot) + var(--dock))}
-    #destCard{left:calc(env(safe-area-inset-left) + 106px);right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
+    #destCard{right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
     #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
     #sheet{left:calc(50% - 280px);right:calc(50% - 280px);max-height:calc(100% - 20px)}
     #settings{left:calc(50% - 300px);right:calc(50% - 300px);bottom:10px}
@@ -200,7 +217,14 @@
   </div>
 </div>
 
-<div id="speedBox" class="panel abs"><div id="speed">--</div><div id="speedUnit">km/h</div></div>
+<div id="speedBox" class="panel abs" aria-label="速度（タップで表示を切り替え）">
+  <div id="digital"><div id="speed">--</div><div id="speedUnit">km/h</div></div>
+  <svg id="gauge" viewBox="0 0 120 106"><g id="ticks"></g><path id="limitArc" fill="none" stroke="#e53935" stroke-width="5" stroke-linecap="butt" opacity="0"/>
+    <g id="needle"><path d="M58 60 L60 14 L62 60 Z" fill="#e53935"/></g><circle cx="60" cy="60" r="5" fill="currentColor"/>
+    <text id="gNum" x="60" y="90" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">0</text>
+    <text x="60" y="103" text-anchor="middle" font-size="9" fill="currentColor" opacity=".6">km/h</text></svg>
+  <div id="limit"></div>
+</div>
 <div id="status" class="panel abs"></div>
 <div id="toast"></div>
 
@@ -219,11 +243,13 @@
   <div class="setBody">
     <h3>移動モード</h3>
     <div id="modeGrid" class="grid5"></div>
+    <h3>テーマカラー <small>（自分のアイコンとボタンの色）</small></h3>
+    <div id="colorRow" class="colors"></div>
     <h3>自分のアイコン</h3>
     <div id="markerRow" class="grid3"></div>
     <input type="file" id="iconFile" accept="image/*" hidden>
     <h3>到着メロディ <small>（タップで試聴）</small></h3>
-    <div id="melodyGrid" class="grid5"></div>
+    <div id="melodyGrid" class="grid3"></div>
     <p class="note">設定はこの端末に保存されます</p>
   </div>
 </div>
@@ -247,13 +273,14 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.5</div>
+  <div id="ver">v0.6</div>
 </div>
 
 <script>
 'use strict';
 // ============ 設定 ============
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter?data=';
 const ROUTE_BASE = 'https://routing.openstreetmap.de/routed-';   // + car / bike / foot
 const GSI_URL   = 'https://msearch.gsi.go.jp/address-search/AddressSearch?q=';
 const PHOTON_URL= 'https://photon.komoot.io/api/';
@@ -357,9 +384,10 @@ const ICON={
 };
 ICON.gear=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" ${SW}/><path d="M10.3 2.8h3.4l.5 2.4a7.2 7.2 0 0 1 1.9 1.1l2.3-.8 1.7 2.9-1.8 1.6a7.2 7.2 0 0 1 0 2.2l1.8 1.6-1.7 2.9-2.3-.8a7.2 7.2 0 0 1-1.9 1.1l-.5 2.4h-3.4l-.5-2.4a7.2 7.2 0 0 1-1.9-1.1l-2.3.8-1.7-2.9 1.8-1.6a7.2 7.2 0 0 1 0-2.2L3.9 8.4l1.7-2.9 2.3.8a7.2 7.2 0 0 1 1.9-1.1z" ${SW}/></svg>`;
 ICON.close=`<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-ICON.arrow=`<svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z" fill="#1a73e8" stroke="#1a73e8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+ICON.arrow=`<svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 ICON.image=`<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" ${SW}/><path d="M3 16l5-5 4 4 3-3 6 6" ${SW}/><path d="M17.5 2.5v5M15 5h5" ${SW}/></svg>`;
 ICON.note=`<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l11-2.5v12" ${SW}/><circle cx="6.5" cy="17.5" r="2.7" fill="currentColor"/><circle cx="17.5" cy="15" r="2.7" fill="currentColor"/></svg>`;
+ICON.coin=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#fbc02d"/><circle cx="12" cy="12" r="6" fill="none" stroke="#f57f17" stroke-width="1.5"/><path d="M12 8.5v7" stroke="#f57f17" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 ICON.noSound=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" ${SW}/><path d="M6 6l12 12" ${SW}/></svg>`;
 // 移動モードのピクトグラム（横から見た形）
 const F='fill="currentColor"', K='fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -388,6 +416,19 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),1400);
 }
 
+// ============ テーマカラー ============
+const PALETTE=['#1a73e8','#00a0e9','#00897b','#34a853','#9ccc65','#fbc02d','#ff6d00','#e53935','#e91e63','#8e24aa','#5d4037','#455a64','#212121','#bdbdbd'];
+function hexRgb(c){ const n=parseInt(c.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function luminance(c){ const [r,g,b]=hexRgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;}); return .2126*r+.7152*g+.0722*b; }
+function mix(c,with_,t){ const a=hexRgb(c), b=hexRgb(with_); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+function applyColor(c){
+  const root=document.documentElement.style;
+  root.setProperty('--me',c);
+  const ui=luminance(c)>.55?mix(c,'#000000',.45):c;      // 明るすぎる色は、ボタン用には少し濃くする
+  root.setProperty('--accent',ui);
+  root.setProperty('--onAccent',luminance(ui)>.45?'#111':'#fff');
+}
+
 // ============ 状態 ============
 const store={ get(k,d){ try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;} },
               set(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} } };
@@ -397,12 +438,15 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
+  color: store.get('color','#1a73e8'), meter: store.get('meter','digital'),
   mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
   trip:null, statusHold:false,
   lastFix:0, prevFix:null, pickingDest:false, demo:false
 };
 if(Array.isArray(S.dest)) S.dest={p:S.dest,name:''};
+applyColor(S.color);
+setTimeout(updateSpeedUI,0);
 
 // ============ 音（読み上げ・効果音） ============
 // iPhoneはWeb Audioの音が消音モードで止められるので、ファンファーレはWAVを作って<audio>で鳴らす
@@ -410,7 +454,8 @@ let fanfareEl=null, audioUnlocked=false;
 // [周波数, 開始秒, 長さ秒]
 const MELODIES={
   fanfare:{name:'ファンファーレ',wave:'tri',  notes:[[523.25,0,.14],[659.25,.14,.14],[783.99,.28,.14],[1046.5,.42,.5],[783.99,.95,.12],[1046.5,1.07,.9]]},
-  chime:  {name:'チャイム',      wave:'bell', notes:[[880,0,1.4],[698.46,.5,1.4],[783.99,1.0,1.4],[523.25,1.5,2.0]]},
+  coin:   {name:'コイン',        wave:'coin', notes:[[1396.9,0,.09],[2349.3,.075,.7],[2793.8,.16,.45]]},
+  chime:  {name:'チャイム',      wave:'soft', notes:[[784,0,1.6],[659.25,.55,1.6],[698.46,1.1,1.6],[523.25,1.65,2.2]]},
   levelup:{name:'レベルアップ',  wave:'sq',   notes:[[523.25,0,.08],[659.25,.08,.08],[783.99,.16,.08],[1046.5,.24,.08],[1318.5,.32,.08],[1568,.40,.08],[2093,.48,.6]]},
   wa:     {name:'和風',          wave:'pluck',notes:[[587.33,0,.6],[659.25,.22,.6],[783.99,.44,.6],[880,.66,.6],[987.77,.88,.5],[880,1.1,.5],[1174.7,1.32,1.4]]},
   none:   {name:'なし',          wave:'tri',  notes:[]}
@@ -425,6 +470,8 @@ function makeMelodyWav(key){
       const t=i/sr, ph=(t*f)%1; let x, env;
       switch(mel.wave){
         case 'bell':  x=Math.sin(2*Math.PI*f*t)+.35*Math.sin(2*Math.PI*f*2.76*t)*Math.exp(-t*6); env=Math.min(1,t/.005)*Math.exp(-t*3/d)*.55; break;
+        case 'soft':  x=Math.sin(2*Math.PI*f*t)+.15*Math.sin(2*Math.PI*f*2*t); env=Math.min(1,t/.06)*Math.exp(-t*2.2/d)*.3; break;
+        case 'coin':  x=Math.sin(2*Math.PI*f*t)+.4*Math.sin(2*Math.PI*f*2.0*t)*Math.exp(-t*10)+.25*Math.sin(2*Math.PI*f*3.01*t)*Math.exp(-t*14); env=Math.min(1,t/.003)*Math.exp(-t*3.2/d)*.42; break;
         case 'sq':    x=(ph<.5?1:-1)*.5; env=Math.min(1,t/.005)*Math.exp(-t*2.5/d)*.45; break;
         case 'pluck': x=Math.sin(2*Math.PI*f*t)+.5*Math.sin(4*Math.PI*f*t)*Math.exp(-t*8)+.25*Math.sin(6*Math.PI*f*t)*Math.exp(-t*12); env=Math.min(1,t/.003)*Math.exp(-t*5/d)*.5; break;
         default:      x=4*Math.abs(ph-.5)-1; env=Math.min(1,t/.02)*Math.exp(-t*4.5/d)*.35;
@@ -504,7 +551,7 @@ function buildMarker(){
   if(carMarker) carMarker.remove();
   const el=document.createElement('div'); ptrEl=null;
   if(S.marker==='arrow'){
-    el.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(26,115,232,.18)"/><path d="M23 6 L36 37 L23 30 L10 37 Z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+    el.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" style="fill:var(--me);fill-opacity:.2"/><path d="M23 6 L36 37 L23 30 L10 37 Z" style="fill:var(--me)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
     carMarker=new maplibregl.Marker({element:el, rotationAlignment:'map', pitchAlignment:'map'});
   }else{
     el.className='me';
@@ -513,6 +560,7 @@ function buildMarker(){
     ptrEl=el.querySelector('.ptr');
     carMarker=new maplibregl.Marker({element:el, rotationAlignment:'viewport', pitchAlignment:'viewport'});
   }
+  el.addEventListener('click',ev=>{ ev.stopPropagation(); openSettings(); });
   if(wasOn){ carMarker.setLngLat(S.pos).addTo(map); updateMarkerHeading(); }
 }
 function updateMarkerHeading(){
@@ -572,7 +620,7 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
   const first=!S.prevFix;
   S.prevFix={p,t:now}; S.lastFix=Date.now(); S.accuracy=accuracy;
   S.speedKmh = spd==null?null:spd*3.6;
-  document.getElementById('speed').textContent = S.speedKmh==null?'--':Math.round(S.speedKmh);
+  updateSpeedUI(); maybeFetchLimit(p);
   if(!S.arrived && !S.statusHold) setStatus(accuracy!=null && accuracy>50 ? `GPS精度 ±${Math.round(accuracy)}m` : '');
   if(!S.follow && S.overviewUntil && Date.now()>S.overviewUntil && (S.speedKmh||0)>10){ S.overviewUntil=0; setFollow(true); }
   S.gpsHeading=hd;   // 今回のGPSで向きが分かったときだけ値が入る
@@ -604,6 +652,85 @@ function moveCamera(p, hd, dur){
     duration:dur, easing:t=>t};
   if(S.autoZoom) opts.zoom=zoomForSpeed(S.speedKmh||0);
   map.easeTo(opts);
+}
+
+// ============ 速度メーターと制限速度 ============
+function meterMax(){ const pr=M().profile; return pr==='car'?140:pr==='bike'?50:(S.mode==='run'?25:12); }
+const G_START=-120, G_SWEEP=240;
+function gAngle(v){ return G_START+G_SWEEP*Math.max(0,Math.min(1,v/meterMax())); }
+function arcPath(a0,a1,r){
+  const p=a=>[60+r*Math.sin(a*rad), 60-r*Math.cos(a*rad)];
+  const [x0,y0]=p(a0),[x1,y1]=p(a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+let builtMax=0;
+function buildGauge(){
+  const max=meterMax(); if(builtMax===max) return; builtMax=max;
+  const step=max>=100?20:max>=40?10:max>=20?5:2;
+  let s=`<path d="${arcPath(G_START,G_START+G_SWEEP,48)}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/>`;
+  for(let v=0;v<=max;v+=step/2){
+    const a=gAngle(v), major=v%step===0, r1=48, r2=major?40:44;
+    const x1=60+r1*Math.sin(a*rad), y1=60-r1*Math.cos(a*rad), x2=60+r2*Math.sin(a*rad), y2=60-r2*Math.cos(a*rad);
+    s+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="currentColor" stroke-width="${major?2:1}" stroke-opacity="${major?.8:.4}"/>`;
+    if(major && (max<=50 || v%(step*2)===0)){
+      const xt=60+31*Math.sin(a*rad), yt=60-31*Math.cos(a*rad)+3;
+      s+=`<text x="${xt.toFixed(1)}" y="${yt.toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" opacity=".75">${v}</text>`;
+    }
+  }
+  document.getElementById('ticks').innerHTML=s;
+}
+function updateSpeedUI(){
+  const v=S.speedKmh, box=document.getElementById('speedBox');
+  box.classList.toggle('analog',S.meter==='analog');
+  document.getElementById('speed').textContent = v==null?'--':Math.round(v);
+  buildGauge();
+  document.getElementById('gNum').textContent = v==null?'--':Math.round(v);
+  document.getElementById('needle').style.transform=`rotate(${gAngle(v||0)}deg)`;
+  // 制限速度：分かるときだけ標識を出し、+10で黄色、+20で赤
+  const lim=(M().profile==='car' && S.limit && S.limit.value) ? S.limit.value : null;
+  const sign=document.getElementById('limit'), arc=document.getElementById('limitArc');
+  sign.style.display=lim?'flex':'none'; if(lim) sign.textContent=lim;
+  if(lim && lim<meterMax()){ arc.setAttribute('d',arcPath(gAngle(lim),G_START+G_SWEEP,48)); arc.setAttribute('opacity','.85'); }
+  else arc.setAttribute('opacity','0');
+  const over=lim&&v!=null ? v-lim : -1;
+  box.classList.toggle('over', over>=20);
+  box.classList.toggle('warn', over>=10 && over<20);
+}
+document.getElementById('speedBox').onclick=()=>{
+  S.meter=S.meter==='analog'?'digital':'analog'; store.set('meter',S.meter); updateSpeedUI();
+  toast(S.meter==='analog'?'アナログメーター':'数字の速度表示');
+};
+// OpenStreetMapの道路データから、いま走っている道の制限速度を探す（公開サーバーなので間隔をあけて少なめに）
+const lim={busy:false, lastAt:null, lastT:0};
+function parseSpeed(s){ if(!s) return null; const m=String(s).match(/^(\d+)/); return m?+m[1]:null; }
+async function maybeFetchLimit(p){
+  if(M().profile!=='car'){ S.limit=null; return; }
+  if(lim.busy || (S.speedKmh||0)<8) return;
+  const moved=lim.lastAt?distance(lim.lastAt,p):Infinity, since=Date.now()-lim.lastT;
+  if(!(moved>250 || (moved>80 && since>40000))) return;
+  if(since<15000) return;
+  lim.busy=true; lim.lastAt=p; lim.lastT=Date.now();
+  const hw='^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$';
+  const q=`[out:json][timeout:10];way(around:25,${p[1].toFixed(6)},${p[0].toFixed(6)})[highway~"${hw}"];out tags geom;`;
+  try{
+    const js=await (await fetch(OVERPASS_URL+encodeURIComponent(q))).json();
+    const here=S.prevFix?S.prevFix.p:p, hd=S.gpsHeading!=null?S.gpsHeading:S.heading;
+    let best=null;
+    for(const w of js.elements||[]){
+      const g=w.geometry||[];
+      for(let i=0;i<g.length-1;i++){
+        const a=[g[i].lon,g[i].lat], b=[g[i+1].lon,g[i+1].lat];
+        const fake={coords:[a,b],cum:[0,distance(a,b)]};
+        const d=projectOnRoute(fake,here).d;
+        const diff=Math.abs(angleDiff(bearing(a,b),hd));
+        const ok=diff<40 || (diff>140 && w.tags.oneway!=='yes');
+        if(ok && (!best||d<best.d)) best={d,w};
+      }
+    }
+    const v=best&&best.d<30 ? parseSpeed(best.w.tags.maxspeed) : null;
+    S.limit=v?{value:v}:null;
+  }catch(e){ /* 取れなければ表示しないだけ */ }
+  finally{ lim.busy=false; updateSpeedUI(); }
 }
 
 // ============ 案内文の組み立て ============
@@ -1007,13 +1134,18 @@ function renderSettings(){
     `<button class="tile${S.marker==='arrow'?' sel':''}" data-marker="arrow">${ICON.arrow}矢印</button>`+
     `<button class="tile${S.marker==='custom'?' sel':''}" data-marker="custom">${custom}${S.customIcon?'画像':'画像を選ぶ'}</button>`+
     (S.customIcon?`<span></span><span></span><button class="linkBtn" id="reIcon">画像を選び直す</button>`:'');
+  const isPal=PALETTE.includes(S.color);
+  document.getElementById('colorRow').innerHTML=PALETTE.map(c=>`<button class="sw${S.color===c?' sel':''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+
+    `<label class="sw swCustom${isPal?'':' sel'}" aria-label="好きな色"><input type="color" id="colorPick" value="${S.color}"></label>`;
+  document.getElementById('colorPick').oninput=e=>setColor(e.target.value);
   document.getElementById('melodyGrid').innerHTML=Object.entries(MELODIES).map(([k,m])=>
-    `<button class="tile${S.melody===k?' sel':''}" data-melody="${k}">${k==='none'?ICON.noSound:ICON.note}${m.name}</button>`).join('');
+    `<button class="tile${S.melody===k?' sel':''}" data-melody="${k}">${k==='none'?ICON.noSound:(k==='coin'?ICON.coin:ICON.note)}${m.name}</button>`).join('');
   const re=document.getElementById('reIcon'); if(re) re.onclick=()=>document.getElementById('iconFile').click();
 }
 document.getElementById('modeGrid').onclick=e=>{
   const t=e.target.closest('[data-mode]'); if(!t) return;
   S.mode=t.dataset.mode; store.set('mode',S.mode); renderSettings(); buildMarker(); toast(M().name+'モード');
+  S.limit=null; builtMax=0; updateSpeedUI();
   if(S.dest && (S.prevFix||S.pos)){ S.route=null; S.progress=null; S.nextMan=null; drawRoute(); updateTurnCard(); fetchRoute(false); }
 };
 document.getElementById('markerRow').onclick=e=>{
@@ -1021,6 +1153,9 @@ document.getElementById('markerRow').onclick=e=>{
   if(t.dataset.marker==='custom' && !S.customIcon){ document.getElementById('iconFile').click(); return; }
   S.marker=t.dataset.marker; store.set('marker',S.marker); renderSettings(); buildMarker();
 };
+function setColor(c){ S.color=c; store.set('color',c); applyColor(c);
+  document.querySelectorAll('#colorRow .sw').forEach(b=>b.classList.toggle('sel', b.dataset.color===c || (!b.dataset.color && !PALETTE.includes(c)))); }
+document.getElementById('colorRow').onclick=e=>{ const t=e.target.closest('[data-color]'); if(t) setColor(t.dataset.color); };
 document.getElementById('melodyGrid').onclick=e=>{
   const t=e.target.closest('[data-melody]'); if(!t) return;
   S.melody=t.dataset.melody; store.set('melody',S.melody); renderSettings(); setMelody(S.melody,true);
