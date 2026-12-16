@@ -2,10 +2,11 @@
 // ・アプリ本体：ネット優先（更新をすぐ反映）、圏外ならキャッシュ
 // ・地図タイル／写真タイル／地図ライブラリ：キャッシュ優先（同じ道は通信しない）
 // ・それ以外（ルート検索など）：そのまま通すが通信量だけ数える
-const VER = 'v0.7';
+const VER = 'v0.8.1';
 const APP = 'navi-ro-app-' + VER;
 const TILES = 'navi-ro-tiles-v1';
 const PHOTO = 'navi-ro-photo-v1';
+const LOGO = 'navi-ro-logo-v1';
 const MAX_TILES = 6000;   // 地図タイルの保存上限（古いものから消す）
 const MAX_PHOTO = 800;    // 写真タイルは重いので少なめ
 
@@ -43,6 +44,7 @@ function kind(url) {
   if (url.hostname === 'tiles.openfreemap.org')
     return /\/\d+\/\d+\/\d+(\.pbf|\.mvt)?$/.test(url.pathname) ? 'tile' : 'tilemeta';
   if (url.hostname === 'cyberjapandata.gsi.go.jp') return 'photo';
+  if (url.hostname === 'commons.wikimedia.org' || url.hostname === 'upload.wikimedia.org') return 'logo';
   if (url.hostname === 'cdn.jsdelivr.net') return 'lib';
   if (url.origin === self.location.origin) return 'app';
   return 'net';
@@ -53,6 +55,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url), k = kind(url);
   if (k === 'tile') e.respondWith(cacheFirst(req, TILES, MAX_TILES));
+  else if (k === 'logo') e.respondWith(cacheFirst(req, LOGO, 400));
   else if (k === 'photo') e.respondWith(cacheFirst(req, PHOTO, MAX_PHOTO));
   else if (k === 'lib') e.respondWith(cacheFirst(req, APP, 0));
   else if (k === 'tilemeta' || k === 'app') e.respondWith(networkFirst(req, k === 'app' ? APP : TILES));
@@ -65,7 +68,7 @@ async function cacheFirst(req, name, max) {
   const hit = await c.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (res.ok || res.type === 'opaque') {   // ロゴ画像は中身の見えない応答になることがある
     report(await sizeOf(res));
     await c.put(req, res.clone());
     puts[name] = (puts[name] || 0) + 1;
