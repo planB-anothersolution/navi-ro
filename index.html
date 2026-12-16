@@ -83,12 +83,12 @@
   #recenter{display:none}
   /* 自分のアイコン（モードの絵・画像） */
   .me{width:86px;height:86px;position:relative;cursor:pointer}
-  .me .badge{position:absolute;inset:9px;border-radius:50%;background:var(--meBg,#fff);border:3.5px solid var(--me);outline:2px solid var(--meEdge,#fff);display:flex;align-items:center;justify-content:center;
-    color:var(--me);box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden}
+  .me .badge{position:absolute;inset:9px;border-radius:50%;background:var(--meBg,#fff);border:3.5px solid var(--meLine,#1a73e8);outline:2px solid #fff;display:flex;align-items:center;justify-content:center;
+    color:var(--meFg,#1a73e8);box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden}
   .me .badge svg{width:56px;height:56px}
   .me .badge img{width:100%;height:100%;object-fit:cover}
   .me .ptr{position:absolute;inset:0}
-  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--me);filter:drop-shadow(0 0 1.5px var(--meEdge,#fff)) drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--meLine,#1a73e8);filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px rgba(0,0,0,.4))}
   .car{width:64px;height:64px;cursor:pointer}
   /* 設定シート */
   #settings{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;bottom:calc(var(--bot) - 20px);display:none;flex-direction:column;border-radius:20px;overflow:hidden}
@@ -287,7 +287,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.7</div>
+  <div id="ver">v0.7.1</div>
 </div>
 
 <script>
@@ -444,10 +444,13 @@ function applyColor(c){
   const ui=luminance(c)>.55?mix(c,'#000000',.45):c;      // 明るすぎる色は、ボタン用には少し濃くする
   root.setProperty('--accent',ui);
   root.setProperty('--onAccent',luminance(ui)>.45?'#111':'#fff');
-  // 白やシルバーのような明るい色は、地図の上で見えるようにバッジを暗くし縁取りを付ける
-  const light=luminance(c)>.6;
-  root.setProperty('--meBg',light?'#2f3439':'#fff');
-  root.setProperty('--meEdge',light?'#2f3439':'#fff');
+  // 明るい色（ホワイト・シルバー・ベージュ・イエローなど）は、丸をその色で塗りつぶし、
+  // 絵・縁・▲を濃いグレーにする（車のボディがその色で、輪郭が濃いイメージ）
+  const light=luminance(c)>.38, ink='#23272b';
+  root.setProperty('--meBg',  light?c:'#fff');
+  root.setProperty('--meFg',  light?ink:c);
+  root.setProperty('--meLine',light?ink:c);
+  root.setProperty('--meStroke',light?ink:'#fff');
 }
 
 // ============ 状態 ============
@@ -572,7 +575,7 @@ function buildMarker(){
   if(carMarker) carMarker.remove();
   const el=document.createElement('div'); ptrEl=null;
   if(S.marker==='arrow'){
-    el.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" style="fill:var(--me);fill-opacity:.2"/><path d="M23 6 L36 37 L23 30 L10 37 Z" style="fill:var(--me)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+    el.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" style="fill:var(--me);fill-opacity:.2"/><path d="M23 6 L36 37 L23 30 L10 37 Z" style="fill:var(--me);stroke:var(--meStroke,#fff)" stroke-width="3" stroke-linejoin="round"/></svg>';
     carMarker=new maplibregl.Marker({element:el, rotationAlignment:'map', pitchAlignment:'map'});
   }else{
     el.className='me';
