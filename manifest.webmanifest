@@ -3,6 +3,7 @@
   "short_name": "ナビ郎",
   "start_url": "./",
   "scope": "./",
+  "id": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#101418",
