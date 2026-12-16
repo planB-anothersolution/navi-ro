@@ -83,12 +83,12 @@
   #recenter{display:none}
   /* 自分のアイコン（モードの絵・画像） */
   .me{width:86px;height:86px;position:relative;cursor:pointer}
-  .me .badge{position:absolute;inset:9px;border-radius:50%;background:#fff;border:3.5px solid var(--me);display:flex;align-items:center;justify-content:center;
+  .me .badge{position:absolute;inset:9px;border-radius:50%;background:var(--meBg,#fff);border:3.5px solid var(--me);outline:2px solid var(--meEdge,#fff);display:flex;align-items:center;justify-content:center;
     color:var(--me);box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden}
   .me .badge svg{width:56px;height:56px}
   .me .badge img{width:100%;height:100%;object-fit:cover}
   .me .ptr{position:absolute;inset:0}
-  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--me)}
+  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--me);filter:drop-shadow(0 0 1.5px var(--meEdge,#fff)) drop-shadow(0 1px 1px rgba(0,0,0,.4))}
   .car{width:64px;height:64px;cursor:pointer}
   /* 設定シート */
   #settings{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;bottom:calc(var(--bot) - 20px);display:none;flex-direction:column;border-radius:20px;overflow:hidden}
@@ -97,18 +97,26 @@
   .setBody{overflow-y:auto;padding:0 14px 16px;-webkit-overflow-scrolling:touch}
   .setBody h3{font-size:14px;margin:14px 2px 8px;color:var(--sub)}
   .setBody h3 small{font-weight:400}
-  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .grid5{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .tile{border:none;border-radius:16px;background:var(--hl);color:var(--text);padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;line-height:1.2}
+  .tile{border:none;border-radius:16px;background:var(--hl);color:var(--text);padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;letter-spacing:-.4px;overflow:hidden}
   .tile svg{width:46px;height:46px;color:var(--accent)}
   .tile img{width:46px;height:46px;border-radius:50%;object-fit:cover}
   .tile.sel{outline:3px solid var(--accent);background:rgba(26,115,232,.13);background:color-mix(in srgb,var(--accent) 14%,transparent)}
-  .colors{display:flex;flex-wrap:wrap;gap:10px;padding:2px}
-  .sw{width:38px;height:38px;border-radius:50%;border:3px solid rgba(128,128,128,.35);padding:0}
+  .colors{display:flex;flex-wrap:nowrap;gap:10px;padding:4px 40px 8px 2px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+    margin-right:-14px;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .colors::-webkit-scrollbar{display:none}
+  .swWrap{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none;width:50px;scroll-snap-align:start;font-size:10px;color:var(--sub);white-space:nowrap}
+  .sw{width:42px;height:42px;border-radius:50%;border:3px solid rgba(128,128,128,.35);padding:0;flex:none}
   .sw.sel{border:3px solid var(--text);box-shadow:0 0 0 3px var(--panel) inset}
   .swCustom{position:relative;overflow:hidden;background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)}
   .swCustom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
   .note{font-size:12px;color:var(--sub);margin:16px 2px 0}
+  .toggle{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 2px}
+  .toggle input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+  .stats{font-size:13px;color:var(--sub);padding:4px 2px;line-height:1.6}
+  /* 推定位置（GPSなし）で動いているとき */
+  .dr .me,.dr .car{opacity:.55}
   .linkBtn{border:none;background:none;color:var(--accent);font-size:13px;padding:8px 2px;font-weight:600}
   #toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.9);padding:10px 18px;border-radius:999px;
     background:rgba(0,0,0,.72);color:#fff;font-size:16px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -178,6 +186,8 @@
     #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
     #sheet{left:calc(50% - 280px);right:calc(50% - 280px);max-height:calc(100% - 20px)}
     #settings{left:calc(50% - 300px);right:calc(50% - 300px);bottom:10px}
+    .grid5{grid-template-columns:repeat(10,1fr);gap:6px}
+    .grid5 .tile svg{width:38px;height:38px}
     #results{max-height:calc(100vh - 170px)}
   }
 </style>
@@ -243,14 +253,18 @@
   <div class="setBody">
     <h3>移動モード</h3>
     <div id="modeGrid" class="grid5"></div>
-    <h3>テーマカラー <small>（自分のアイコンとボタンの色）</small></h3>
+    <h3>テーマカラー <small>（車の色に合わせても。横にスワイプ）</small></h3>
     <div id="colorRow" class="colors"></div>
     <h3>自分のアイコン</h3>
     <div id="markerRow" class="grid3"></div>
     <input type="file" id="iconFile" accept="image/*" hidden>
     <h3>到着メロディ <small>（タップで試聴）</small></h3>
     <div id="melodyGrid" class="grid3"></div>
-    <p class="note">設定はこの端末に保存されます</p>
+    <h3>地図の保存と通信量</h3>
+    <label class="toggle"><input type="checkbox" id="prefetchChk"><span>ルート沿いの地図を先に保存する（山の中の圏外対策）</span></label>
+    <div class="stats" id="netStats">--</div>
+    <button class="pill" id="clearCache" style="flex:none;margin-top:8px">保存した地図を消す</button>
+    <p class="note">設定と保存した地図はこの端末に保存されます</p>
   </div>
 </div>
 
@@ -273,7 +287,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.6</div>
+  <div id="ver">v0.7</div>
 </div>
 
 <script>
@@ -417,7 +431,10 @@ function toast(msg){
 }
 
 // ============ テーマカラー ============
-const PALETTE=['#1a73e8','#00a0e9','#00897b','#34a853','#9ccc65','#fbc02d','#ff6d00','#e53935','#e91e63','#8e24aa','#5d4037','#455a64','#212121','#bdbdbd'];
+// 車のボディカラーでよくある色
+const PALETTE_NAMES={'#f4f4ef':'ホワイト','#c3c7cc':'シルバー','#5a5f66':'ガンメタ','#1c1c1e':'ブラック','#c62828':'レッド','#1a73e8':'ブルー',
+  '#1f2f5c':'ネイビー','#2e7d32':'グリーン','#6d4c41':'ブラウン','#d6c3a0':'ベージュ','#f2c40f':'イエロー','#ef6c00':'オレンジ'};
+const PALETTE=Object.keys(PALETTE_NAMES);
 function hexRgb(c){ const n=parseInt(c.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
 function luminance(c){ const [r,g,b]=hexRgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;}); return .2126*r+.7152*g+.0722*b; }
 function mix(c,with_,t){ const a=hexRgb(c), b=hexRgb(with_); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
@@ -427,6 +444,10 @@ function applyColor(c){
   const ui=luminance(c)>.55?mix(c,'#000000',.45):c;      // 明るすぎる色は、ボタン用には少し濃くする
   root.setProperty('--accent',ui);
   root.setProperty('--onAccent',luminance(ui)>.45?'#111':'#fff');
+  // 白やシルバーのような明るい色は、地図の上で見えるようにバッジを暗くし縁取りを付ける
+  const light=luminance(c)>.6;
+  root.setProperty('--meBg',light?'#2f3439':'#fff');
+  root.setProperty('--meEdge',light?'#2f3439':'#fff');
 }
 
 // ============ 状態 ============
@@ -438,7 +459,7 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
-  color: store.get('color','#1a73e8'), meter: store.get('meter','digital'),
+  color: store.get('color','#1a73e8'), prefetch: store.get('prefetch',true), fast:false, parkingShown:null, meter: store.get('meter','digital'),
   mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
   trip:null, statusHold:false,
@@ -589,7 +610,7 @@ map.on('load', ()=>{
   map.addLayer({id:'destline',type:'line',source:'destline',
     paint:{'line-color':'#e0287a','line-width':2.5,'line-dasharray':[2,2],'line-opacity':.85},layout:{'line-cap':'round'}});
   if(S.dest) destMarker.setLngLat(S.dest.p).addTo(map);
-  drawRoute(); updateDest(); renderLayer();
+  drawRoute(); updateDest(); renderLayer(); S.parkingShown=null; applyParking();
   document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(el=>el.classList.remove('maplibregl-compact-show'));
 });
 
@@ -606,6 +627,9 @@ map.on('click',e=>{
 // ============ 位置の更新 ============
 let anim=null;
 function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
+  // 走行中に精度が極端に悪い測位（トンネル内など）は無視して、推定位置で進める
+  if(accuracy!=null && accuracy>150 && S.prevFix && (S.speedKmh||0)>15 && S.route) return;
+  if(DR.on) endDR();
   const now=performance.now();
   const p=[lon,lat];
   let spd=(gpsSpeed!=null && !isNaN(gpsSpeed) && gpsSpeed>=0) ? gpsSpeed : null;
@@ -620,7 +644,7 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
   const first=!S.prevFix;
   S.prevFix={p,t:now}; S.lastFix=Date.now(); S.accuracy=accuracy;
   S.speedKmh = spd==null?null:spd*3.6;
-  updateSpeedUI(); maybeFetchLimit(p);
+  updateSpeedUI(); maybeFetchLimit(p); checkFast(); applyParking();
   if(!S.arrived && !S.statusHold) setStatus(accuracy!=null && accuracy>50 ? `GPS精度 ±${Math.round(accuracy)}m` : '');
   if(!S.follow && S.overviewUntil && Date.now()>S.overviewUntil && (S.speedKmh||0)>10){ S.overviewUntil=0; setFollow(true); }
   S.gpsHeading=hd;   // 今回のGPSで向きが分かったときだけ値が入る
@@ -731,6 +755,121 @@ async function maybeFetchLimit(p){
     S.limit=v?{value:v}:null;
   }catch(e){ /* 取れなければ表示しないだけ */ }
   finally{ lim.busy=false; updateSpeedUI(); }
+}
+
+// ============ 推測航法（トンネル・GPSが途切れたとき） ============
+// 直前の速度でルートに沿って進める。3分か3kmで止め、GPSが戻ったら元に戻す
+const DR={on:false,start:0,dist:0,along:0,v:0};
+function pointAtAlong(route,a){
+  const c=route.cum; let lo=0, hi=c.length-1;
+  while(hi-lo>1){ const m=(lo+hi)>>1; if(c[m]<=a) lo=m; else hi=m; }
+  const t=(a-c[lo])/Math.max(1e-6,c[hi]-c[lo]), A=route.coords[lo], B=route.coords[hi];
+  return {pt:[A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t], hd:bearing(A,B)};
+}
+function endDR(){ DR.on=false; document.body.classList.remove('dr'); if(!S.arrived) setStatus(''); }
+setInterval(()=>{
+  if(S.demo || !S.route || !S.progress || S.arrived || !S.lastFix) return;
+  if(Date.now()-S.lastFix<3000) return;
+  if(!DR.on){
+    const v=(S.speedKmh||0)/3.6; if(v<4) return;
+    DR.on=true; DR.start=Date.now(); DR.dist=0; DR.v=v; DR.along=S.progress.along;
+    document.body.classList.add('dr'); setStatus('GPSなし：推定位置で案内中');
+  }
+  if(Date.now()-DR.start>180000 || DR.dist>3000){ setStatus('GPSなし：位置を確認できません'); return; }
+  DR.along=Math.min(S.route.total, DR.along+DR.v); DR.dist+=DR.v;
+  const {pt,hd}=pointAtAlong(S.route,DR.along);
+  animateTo(pt,hd,1000);
+  S.progress=projectOnRoute(S.route,pt); drawRoute(); guide();
+},1000);
+
+// ============ 高速時の写真地図オフ ============
+function checkFast(){
+  const v=S.speedKmh||0, was=S.fast;
+  if(!S.fast && v>=60) S.fast=true; else if(S.fast && v<40) S.fast=false;
+  if(was!==S.fast && S.layer==='photo'){ renderLayer(); toast(S.fast?'高速走行中は通常の地図にします':'写真地図に戻しました'); }
+}
+
+// ============ 駐車場「P」：走行中は消し、停車中と目的地の近くだけ出す ============
+function isLegacyFilter(f){
+  if(!Array.isArray(f)) return false;
+  const op=f[0];
+  if(['all','any','none'].includes(op)) return f.slice(1).every(isLegacyFilter);
+  if(['==','!=','<','>','<=','>=','has','!has'].includes(op)) return typeof f[1]==='string';
+  if(['in','!in'].includes(op)) return typeof f[1]==='string' && !Array.isArray(f[2]);
+  return false;
+}
+const parkingOrig={};
+function setParkingVisible(show){
+  let st; try{ st=map.getStyle(); }catch(e){ return; }
+  if(!st) return;
+  for(const l of st.layers||[]){
+    if(l.type!=='symbol' || l['source-layer']!=='poi') continue;
+    if(!(l.id in parkingOrig)) parkingOrig[l.id]=l.filter;
+    const orig=parkingOrig[l.id];
+    try{
+      if(show) map.setFilter(l.id, orig||null);
+      else if(!orig) map.setFilter(l.id, ['!=',['get','class'],'parking']);
+      else if(isLegacyFilter(orig)) map.setFilter(l.id, ['all',orig,['!=','class','parking']]);
+      else map.setFilter(l.id, ['all',orig,['!=',['get','class'],'parking']]);
+    }catch(e){ try{ map.setFilter(l.id, orig||null); }catch(_){} }
+  }
+}
+let stopSince=0;
+function applyParking(){
+  const v=S.speedKmh||0;
+  if(v<5){ if(!stopSince) stopSince=Date.now(); } else stopSince=0;
+  const stopped=stopSince && Date.now()-stopSince>4000;
+  const near=S.route&&S.progress&&!S.arrived ? (S.route.total-S.progress.along)<800 : false;
+  const show=!S.prevFix || stopped || near || S.arrived;
+  if(show!==S.parkingShown){ S.parkingShown=show; setParkingVisible(show); }
+}
+
+// ============ 地図の保存（Service Worker）とルート沿いの先読み ============
+let netBytes=0, cacheStats=null;
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{
+    const d=e.data||{};
+    if(d.type==='bytes'){ netBytes=d.total; renderNetStats(); }
+    if(d.type==='stats'){ netBytes=d.total; cacheStats=d; renderNetStats(); }
+    if(d.type==='cleared'){ toast('保存した地図を消しました'); askStats(); }
+  });
+}
+function askStats(){ const c=navigator.serviceWorker&&navigator.serviceWorker.controller; if(c) c.postMessage('stats'); }
+function fmtBytes(n){ return n<1048576 ? (n/1024).toFixed(0)+' KB' : (n/1048576).toFixed(1)+' MB'; }
+function renderNetStats(){
+  const el=document.getElementById('netStats'); if(!el) return;
+  if(!(navigator.serviceWorker&&navigator.serviceWorker.controller)){ el.textContent='（次に開いたときから数えます）'; return; }
+  el.innerHTML=`この起動での通信量：<b>${fmtBytes(netBytes)}</b><br>保存している地図：${cacheStats?cacheStats.tiles+'枚':'--'}`+
+    (cacheStats&&cacheStats.photo?`（写真 ${cacheStats.photo}枚）`:'');
+}
+function tileXY(lon,lat,z){
+  const n=2**z, x=Math.floor((lon+180)/360*n);
+  const y=Math.floor((1-Math.log(Math.tan(lat*rad)+1/Math.cos(lat*rad))/Math.PI)/2*n);
+  return [x,y];
+}
+async function prefetchRoute(){
+  if(!S.prefetch || !S.route || !(navigator.serviceWorker&&navigator.serviceWorker.controller)) return;
+  const src=map.getSource('openmaptiles'), tpl=src&&src.tiles&&src.tiles[0];
+  if(!tpl) return;
+  const set=new Set(), c=S.route.coords;
+  // ルートを約300mおきに見て、前後左右500mの範囲にかかるタイルを集める（ズーム10〜14）
+  const pts=[]; let acc=0;
+  for(let i=0;i<c.length;i++){ if(i===0||acc>=300||i===c.length-1){ pts.push(c[i]); acc=0; } if(i<c.length-1) acc+=distance(c[i],c[i+1]); }
+  for(const [lon,lat] of pts){
+    const dLat=500/110540, dLon=500/(111320*Math.cos(lat*rad));
+    for(const z of [10,11,12,13,14]){
+      const [x0,y0]=tileXY(lon-dLon,lat+dLat,z), [x1,y1]=tileXY(lon+dLon,lat-dLat,z);
+      for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) set.add(`${z}/${x}/${y}`);
+    }
+  }
+  const list=[...set].slice(0,1500);
+  let i=0, done=0;
+  const worker=async()=>{ while(i<list.length){ const [z,x,y]=list[i++].split('/');
+    try{ await fetch(tpl.replace('{z}',z).replace('{x}',x).replace('{y}',y)); done++; }catch(e){} } };
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(done) toast(`ルート沿いの地図を保存しました（${done}枚）`);
+  askStats();
 }
 
 // ============ 案内文の組み立て ============
@@ -848,6 +987,7 @@ async function fetchRoute(isReroute){
       S.trip={start:Date.now(), dist:0};
       speak(`ルート案内を開始します。目的地まで${sayDist(S.route.total)}、${fmtDur(S.route.duration)}です`,{urgent:true});
       showOverview();
+      setTimeout(prefetchRoute,3000);
     }
     if(S.demo) demoUseRoute();
     checkRoute(a);
@@ -1095,7 +1235,7 @@ function applyTheme(){
   if(S.theme==='auto'){ const ll=S.pos||[139.767,35.681]; dark=sunAltitude(new Date(),ll[1],ll[0]) < -2; }
   else dark = S.theme==='dark';
   document.documentElement.classList.toggle('dark',dark);
-  document.documentElement.classList.toggle('photo',S.layer==='photo');
+  document.documentElement.classList.toggle('photo',S.layer==='photo' && !S.fast);
   document.querySelector('meta[name=theme-color]').content=dark?'#101418':'#ffffff';
   document.getElementById('themeBtn').innerHTML=ICON[{auto:'auto',light:'sun',dark:'moon'}[S.theme]];
 }
@@ -1106,7 +1246,7 @@ document.getElementById('themeBtn').onclick=()=>{
 applyTheme(); setInterval(applyTheme,60000);
 
 function renderLayer(){
-  const ph=S.layer==='photo';
+  const ph=S.layer==='photo' && !S.fast;   // 高速走行中は写真を一時的にやめる
   document.getElementById('layerBtn').innerHTML=ph?ICON.photo:ICON.map;
   if(map.getLayer && map.getLayer('photo')){
     map.setLayoutProperty('photo','visibility',ph?'visible':'none');
@@ -1134,9 +1274,12 @@ function renderSettings(){
     `<button class="tile${S.marker==='arrow'?' sel':''}" data-marker="arrow">${ICON.arrow}矢印</button>`+
     `<button class="tile${S.marker==='custom'?' sel':''}" data-marker="custom">${custom}${S.customIcon?'画像':'画像を選ぶ'}</button>`+
     (S.customIcon?`<span></span><span></span><button class="linkBtn" id="reIcon">画像を選び直す</button>`:'');
+  document.getElementById('prefetchChk').checked=S.prefetch;
+  renderNetStats(); askStats();
   const isPal=PALETTE.includes(S.color);
-  document.getElementById('colorRow').innerHTML=PALETTE.map(c=>`<button class="sw${S.color===c?' sel':''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+
-    `<label class="sw swCustom${isPal?'':' sel'}" aria-label="好きな色"><input type="color" id="colorPick" value="${S.color}"></label>`;
+  document.getElementById('colorRow').innerHTML=PALETTE.map(c=>`<span class="swWrap"><button class="sw${S.color===c?' sel':''}" data-color="${c}" style="background:${c}" aria-label="${PALETTE_NAMES[c]}"></button>${PALETTE_NAMES[c]}</span>`).join('')+
+    `<span class="swWrap"><label class="sw swCustom${isPal?'':' sel'}" aria-label="好きな色"><input type="color" id="colorPick" value="${S.color}"></label>好きな色</span>`;
+  const selEl=document.querySelector('#colorRow .sel'); if(selEl) selEl.scrollIntoView({block:'nearest',inline:'center'});
   document.getElementById('colorPick').oninput=e=>setColor(e.target.value);
   document.getElementById('melodyGrid').innerHTML=Object.entries(MELODIES).map(([k,m])=>
     `<button class="tile${S.melody===k?' sel':''}" data-melody="${k}">${k==='none'?ICON.noSound:(k==='coin'?ICON.coin:ICON.note)}${m.name}</button>`).join('');
@@ -1155,6 +1298,8 @@ document.getElementById('markerRow').onclick=e=>{
 };
 function setColor(c){ S.color=c; store.set('color',c); applyColor(c);
   document.querySelectorAll('#colorRow .sw').forEach(b=>b.classList.toggle('sel', b.dataset.color===c || (!b.dataset.color && !PALETTE.includes(c)))); }
+document.getElementById('prefetchChk').onchange=e=>{ S.prefetch=e.target.checked; store.set('prefetch',S.prefetch); if(S.prefetch) prefetchRoute(); };
+document.getElementById('clearCache').onclick=()=>{ const c=navigator.serviceWorker&&navigator.serviceWorker.controller; if(c) c.postMessage('clear'); };
 document.getElementById('colorRow').onclick=e=>{ const t=e.target.closest('[data-color]'); if(t) setColor(t.dataset.color); };
 document.getElementById('melodyGrid').onclick=e=>{
   const t=e.target.closest('[data-melody]'); if(!t) return;
@@ -1179,7 +1324,7 @@ document.getElementById('iconFile').onchange=e=>{
 // ============ ステータス ============
 function setStatus(msg){ const el=document.getElementById('status'); el.textContent=msg; el.style.display=msg?'block':'none'; }
 function flashStatus(msg){ S.statusHold=true; setStatus(msg); setTimeout(()=>{ S.statusHold=false; if(!S.arrived) setStatus(''); },3000); }
-setInterval(()=>{ if(!S.demo && S.lastFix && Date.now()-S.lastFix>10000) setStatus('GPS信号なし'); },2000);
+setInterval(()=>{ if(!S.demo && !DR.on && S.lastFix && Date.now()-S.lastFix>10000) setStatus('GPS信号なし'); },2000);
 
 // ============ 画面スリープ防止 ============
 async function keepAwake(){ try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch(e){} }
