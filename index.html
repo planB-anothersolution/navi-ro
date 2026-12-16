@@ -294,7 +294,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.7.3</div>
+  <div id="ver">v0.7.4</div>
 </div>
 
 <script>
@@ -445,6 +445,12 @@ const PALETTE=Object.keys(PALETTE_NAMES);
 function hexRgb(c){ const n=parseInt(c.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
 function luminance(c){ const [r,g,b]=hexRgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;}); return .2126*r+.7152*g+.0722*b; }
 function contrast(a,b){ const x=luminance(a), y=luminance(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+// 夜の暗い背景と見分けがつかない色だけ、見分けがつくところまで少しずつ明るくする
+function liftForNight(c){
+  let x=c;
+  for(let i=0;i<6 && contrast(x,'#181c22')<2.4;i++) x=mix(x,'#ffffff',.15);
+  return x;
+}
 function mix(c,with_,t){ const a=hexRgb(c), b=hexRgb(with_); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
 // 色の明るさと昼夜（地図の明暗）の組み合わせで、▲とボタン類の色を見やすく調整する
 function applyColor(c){
@@ -454,10 +460,11 @@ function applyColor(c){
   // ボタン・選択枠など：昼は明るすぎる色を濃く、夜は暗すぎる色を明るく
   let ui=c;
   if(!night && L>.55) ui=mix(c,'#000000',.45);
-  if(night && L<.12) ui=mix(c,'#ffffff',.55); else if(night && L<.22) ui=mix(c,'#ffffff',.35);
+  if(night) ui=liftForNight(c);
   root.setProperty('--accent',ui);
   // ボタン上の文字・アイコンは、白と黒のうち背景とのコントラストが高いほう
-  root.setProperty('--onAccent',contrast(ui,'#ffffff')>=contrast(ui,'#111111')?'#fff':'#111');
+  // 白を基本に、白では読みにくい色（イエローなど）だけ黒
+  root.setProperty('--onAccent',contrast(ui,'#ffffff')>=3?'#fff':'#111');
   // 自分のアイコン：明るい色は丸をその色で塗り、絵と縁を濃いグレーに
   const light=L>.38;
   root.setProperty('--meBg',  light?c:'#fff');
@@ -467,7 +474,7 @@ function applyColor(c){
   // 進行方向の▲：地図の明暗に対して目立つ色にする（昼の地図は明るい／夜は暗い）
   let ptr;
   if(!night) ptr=light?ink:c;
-  else ptr=light?c:(L<.12?mix(c,'#ffffff',.55):L<.22?mix(c,'#ffffff',.35):c);
+  else ptr=light?c:liftForNight(c);
   root.setProperty('--mePtr',ptr);
   root.setProperty('--ptrEdge',night?'#000':'#fff');
 }
