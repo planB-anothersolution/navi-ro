@@ -88,7 +88,7 @@
   .me .badge svg{width:56px;height:56px}
   .me .badge img{width:100%;height:100%;object-fit:cover}
   .me .ptr{position:absolute;inset:0}
-  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--meLine,#1a73e8);filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+  .me .ptr i{position:absolute;left:50%;top:-6px;margin-left:-10px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:15px solid var(--mePtr,#1a73e8);filter:drop-shadow(0 0 1.5px var(--ptrEdge,#fff)) drop-shadow(0 0 1px var(--ptrEdge,#fff)) drop-shadow(0 1px 1px rgba(0,0,0,.4))}
   .car{width:64px;height:64px;cursor:pointer}
   /* 設定シート */
   #settings{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;bottom:calc(var(--bot) - 20px);display:none;flex-direction:column;border-radius:20px;overflow:hidden}
@@ -287,7 +287,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.7.1</div>
+  <div id="ver">v0.7.2</div>
 </div>
 
 <script>
@@ -438,19 +438,29 @@ const PALETTE=Object.keys(PALETTE_NAMES);
 function hexRgb(c){ const n=parseInt(c.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
 function luminance(c){ const [r,g,b]=hexRgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;}); return .2126*r+.7152*g+.0722*b; }
 function mix(c,with_,t){ const a=hexRgb(c), b=hexRgb(with_); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+// 色の明るさと昼夜（地図の明暗）の組み合わせで、▲とボタン類の色を見やすく調整する
 function applyColor(c){
-  const root=document.documentElement.style;
+  const root=document.documentElement.style, night=document.documentElement.classList.contains('dark');
+  const L=luminance(c), ink='#23272b';
   root.setProperty('--me',c);
-  const ui=luminance(c)>.55?mix(c,'#000000',.45):c;      // 明るすぎる色は、ボタン用には少し濃くする
+  // ボタン・選択枠など：昼は明るすぎる色を濃く、夜は暗すぎる色を明るく
+  let ui=c;
+  if(!night && L>.55) ui=mix(c,'#000000',.45);
+  if(night && L<.12) ui=mix(c,'#ffffff',.55); else if(night && L<.22) ui=mix(c,'#ffffff',.35);
   root.setProperty('--accent',ui);
   root.setProperty('--onAccent',luminance(ui)>.45?'#111':'#fff');
-  // 明るい色（ホワイト・シルバー・ベージュ・イエローなど）は、丸をその色で塗りつぶし、
-  // 絵・縁・▲を濃いグレーにする（車のボディがその色で、輪郭が濃いイメージ）
-  const light=luminance(c)>.38, ink='#23272b';
+  // 自分のアイコン：明るい色は丸をその色で塗り、絵と縁を濃いグレーに
+  const light=L>.38;
   root.setProperty('--meBg',  light?c:'#fff');
   root.setProperty('--meFg',  light?ink:c);
   root.setProperty('--meLine',light?ink:c);
   root.setProperty('--meStroke',light?ink:'#fff');
+  // 進行方向の▲：地図の明暗に対して目立つ色にする（昼の地図は明るい／夜は暗い）
+  let ptr;
+  if(!night) ptr=light?ink:c;
+  else ptr=light?c:(L<.12?mix(c,'#ffffff',.55):L<.22?mix(c,'#ffffff',.35):c);
+  root.setProperty('--mePtr',ptr);
+  root.setProperty('--ptrEdge',night?'#000':'#fff');
 }
 
 // ============ 状態 ============
@@ -1238,6 +1248,7 @@ function applyTheme(){
   if(S.theme==='auto'){ const ll=S.pos||[139.767,35.681]; dark=sunAltitude(new Date(),ll[1],ll[0]) < -2; }
   else dark = S.theme==='dark';
   document.documentElement.classList.toggle('dark',dark);
+  applyColor(S.color);
   document.documentElement.classList.toggle('photo',S.layer==='photo' && !S.fast);
   document.querySelector('meta[name=theme-color]').content=dark?'#101418':'#ffffff';
   document.getElementById('themeBtn').innerHTML=ICON[{auto:'auto',light:'sun',dark:'moon'}[S.theme]];
