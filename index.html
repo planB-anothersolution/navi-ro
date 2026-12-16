@@ -304,6 +304,7 @@
     <label class="toggle"><input type="checkbox" data-poicat="conv"><span>コンビニ</span></label>
     <label class="toggle"><input type="checkbox" data-poicat="fuel"><span>ガソリンスタンド（車・バス・バイクのとき）</span></label>
     <label class="toggle"><input type="checkbox" data-poicat="food"><span>飲食チェーン・カフェ</span></label>
+    <label class="toggle"><input type="checkbox" data-poicat="mall"><span>スーパー・ショッピングモール</span></label>
     <label class="toggle"><input type="checkbox" id="poiVoiceChk"><span>近づいたら音声で知らせる（「まもなく左側、◯◯です」）</span></label>
     <div class="seg" id="poiBaseSeg"><button data-base="500">500m</button><button data-base="1000">1km</button><button data-base="2000">2km</button></div>
     <p class="note" style="margin-top:6px">先を探す距離。時速60km以上で2倍、90km以上で3倍に自動で伸ばします</p>
@@ -334,7 +335,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.8.1</div>
+  <div id="ver">v0.8.2</div>
 </div>
 
 <script>
@@ -528,7 +529,7 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
-  poiCats: store.get('poiCats',{conv:true,fuel:true,food:true}), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), poiVoice: store.get('poiVoice',true), pois:[],
+  poiCats: Object.assign({conv:true,fuel:true,food:true,mall:true},store.get('poiCats',{})), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), poiVoice: store.get('poiVoice',true), pois:[],
   color: store.get('color','#1a73e8'), prefetch: store.get('prefetch',true), fast:false, parkingShown:null, meter: store.get('meter','digital'),
   mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
@@ -948,6 +949,8 @@ const POI_ICON={
   conv:`<svg viewBox="0 0 24 24" style="color:#1e88e5"><path d="M4.5 9.5V20h15V9.5M3 9.5l1.6-5h14.8l1.6 5zM9.5 20v-5.5h5V20" ${SW}/></svg>`,
   fuel:`<svg viewBox="0 0 24 24" style="color:#e53935"><rect x="4" y="3.5" width="9" height="17" rx="1.5" ${SW}/><path d="M6.5 7.5h4M13 9.5l3 1.5v6a1.5 1.5 0 0 0 3 0V8.5L16.5 6" ${SW}/></svg>`,
   food:`<svg viewBox="0 0 24 24" style="color:#ef6c00"><path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 4.5-3.5 8H17" ${SW}/></svg>`,
+  super:`<svg viewBox="0 0 24 24" style="color:#43a047"><path d="M2.5 4h3l2.2 10.5h10.6L20.5 7H7" ${SW}/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg>`,
+  mall:`<svg viewBox="0 0 24 24" style="color:#8e24aa"><path d="M3 21V9l9-5 9 5v12M3 21h18M9 21v-6h6v6M7 11h2M15 11h2" ${SW}/></svg>`,
   cafe:`<svg viewBox="0 0 24 24" style="color:#8d6e63"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v3M12 3.5v3" ${SW}/></svg>`
 };
 const poiQ={busy:false,at:null,t:0,key:''};
@@ -1005,9 +1008,9 @@ function thinLine(pts,step){ const out=[pts[0]]; let acc=0;
   return out.slice(0,80); }
 async function maybeFetchPoi(){
   const cats=S.poiCats, wantFuel=cats.fuel&&isCarMode();
-  if(!(cats.conv||wantFuel||cats.food) || poiQ.busy || !S.prevFix) return;
+  if(!(cats.conv||wantFuel||cats.food||cats.mall) || poiQ.busy || !S.prevFix) return;
   const {L,R:rr}=poiLook(), here=S.prevFix.p;
-  const key=[cats.conv,wantFuel,cats.food,S.route?S.route.total|0:0].join();
+  const key=[cats.conv,wantFuel,cats.food,cats.mall,S.route?S.route.total|0:0].join();
   const moved=poiQ.at?distance(poiQ.at,here):Infinity;
   if(key===poiQ.key && moved<L*.5) return;
   if(Date.now()-poiQ.t<20000 && key===poiQ.key) return;
@@ -1017,13 +1020,15 @@ async function maybeFetchPoi(){
   if(cats.conv) parts.push(`nwr(around:${rr},${poly})[shop=convenience];`);
   if(wantFuel) parts.push(`nwr(around:${rr},${poly})[amenity=fuel];`);
   if(cats.food) parts.push(`nwr(around:${rr},${poly})[amenity~"^(fast_food|restaurant|cafe)$"][brand];`);
+  // スーパー・モールは敷地が広く建物の中心が道から離れがちなので、広めに探す
+  if(cats.mall) parts.push(`nwr(around:250,${poly})[shop~"^(supermarket|mall|department_store)$"];`);
   const q=`[out:json][timeout:15];(${parts.join('')});out center tags 80;`;
   try{
     const js=await (await fetch(OVERPASS_URL+encodeURIComponent(q))).json();
     S.pois=(js.elements||[]).map(e=>{
       const t=e.tags||{}, p=e.type==='node'?[e.lon,e.lat]:(e.center?[e.center.lon,e.center.lat]:null);
-      const cat=t.shop==='convenience'?'conv':t.amenity==='fuel'?'fuel':t.amenity==='cafe'?'cafe':'food';
-      const name=t['brand:ja']||t['name:ja']||t.brand||t.name||{conv:'コンビニ',fuel:'ガソリンスタンド',cafe:'カフェ',food:'飲食店'}[cat];
+      const cat=t.shop==='convenience'?'conv':t.shop==='supermarket'?'super':(t.shop==='mall'||t.shop==='department_store')?'mall':t.amenity==='fuel'?'fuel':t.amenity==='cafe'?'cafe':'food';
+      const name=t['brand:ja']||t['name:ja']||t.brand||t.name||{conv:'コンビニ',fuel:'ガソリンスタンド',cafe:'カフェ',food:'飲食店',super:'スーパー',mall:'ショッピングモール'}[cat];
       return p&&{p,cat,name,full:t['name:ja']||t.name||name,id:e.type+e.id,qid:t['brand:wikidata']||''};
     }).filter(Boolean);
     loadLogos(S.pois.map(o=>o.qid));
@@ -1039,6 +1044,7 @@ function poiAhead(){
     if(o.cat==='fuel' && !isCarMode()) continue;
     if((o.cat==='food'||o.cat==='cafe') && !S.poiCats.food) continue;
     if(o.cat==='conv' && !S.poiCats.conv) continue;
+    if((o.cat==='super'||o.cat==='mall') && !S.poiCats.mall) continue;
     let ahead, side, lat;
     if(S.route && S.progress){
       const pr=projectOnRoute(S.route,o.p); ahead=pr.along-S.progress.along; lat=pr.d;
@@ -1049,14 +1055,15 @@ function poiAhead(){
       const vx=(o.p[0]-S.pos[0])*kx, vy=(o.p[1]-S.pos[1])*ky, hx=Math.sin(S.heading*rad), hy=Math.cos(S.heading*rad);
       ahead=vx*hx+vy*hy; const cr=hx*vy-hy*vx; lat=Math.abs(cr); side=cr>0?'L':'R';
     }
-    if(ahead>15 && ahead<=L && lat<=rr+30) out.push({...o,ahead,side});
+    const latMax=(o.cat==='super'||o.cat==='mall')?280:rr+30;
+    if(ahead>15 && ahead<=L && lat<=latMax) out.push({...o,ahead,side});
   }
   return out.sort((a,b)=>a.ahead-b.ahead).slice(0,4);
 }
 let poiShown=[];
 function renderPoi(){
   const box=document.getElementById('poi'), cats=S.poiCats;
-  const on=(cats.conv||cats.food||(cats.fuel&&isCarMode())) && S.prevFix;
+  const on=(cats.conv||cats.food||cats.mall||(cats.fuel&&isCarMode())) && S.prevFix;
   poiShown=on?poiAhead():[];
   if(!on || (!poiShown.length && !S.poiOpen)){ box.style.display='none'; return; }
   box.style.display='block'; box.classList.toggle('closed',!S.poiOpen);
