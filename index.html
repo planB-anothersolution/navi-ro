@@ -70,6 +70,29 @@
   .round svg{width:24px;height:24px}
   .btn.on{outline:3px solid var(--accent)}
   #recenter{display:none}
+  /* 自分のアイコン（モードの絵・画像） */
+  .me{width:54px;height:54px;position:relative}
+  .me .badge{position:absolute;inset:7px;border-radius:50%;background:#fff;border:3px solid #1a73e8;display:flex;align-items:center;justify-content:center;
+    color:#1a73e8;box-shadow:0 2px 6px rgba(0,0,0,.35);overflow:hidden}
+  .me .badge svg{width:25px;height:25px}
+  .me .badge img{width:100%;height:100%;object-fit:cover}
+  .me .ptr{position:absolute;inset:0}
+  .me .ptr i{position:absolute;left:50%;top:-5px;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid #1a73e8}
+  /* 設定シート */
+  #settings{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;bottom:calc(var(--bot) - 20px);display:none;flex-direction:column;border-radius:20px;overflow:hidden}
+  .setHead{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 6px 18px;font-size:18px}
+  #setClose{background:var(--hl);color:var(--text)}
+  .setBody{overflow-y:auto;padding:0 14px 16px;-webkit-overflow-scrolling:touch}
+  .setBody h3{font-size:14px;margin:14px 2px 8px;color:var(--sub)}
+  .setBody h3 small{font-weight:400}
+  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tile{border:none;border-radius:16px;background:var(--hl);color:var(--text);padding:10px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:600;line-height:1.2}
+  .tile svg{width:32px;height:32px;color:var(--accent)}
+  .tile img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+  .tile.sel{outline:3px solid var(--accent);background:rgba(26,115,232,.13)}
+  .note{font-size:12px;color:var(--sub);margin:16px 2px 0}
+  .linkBtn{border:none;background:none;color:var(--accent);font-size:13px;padding:8px 2px;font-weight:600}
   #toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.9);padding:10px 18px;border-radius:999px;
     background:rgba(0,0,0,.72);color:#fff;font-size:16px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -137,6 +160,7 @@
     #destCard{left:calc(env(safe-area-inset-left) + 106px);right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
     #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
     #sheet{left:calc(50% - 280px);right:calc(50% - 280px);max-height:calc(100% - 20px)}
+    #settings{left:calc(50% - 300px);right:calc(50% - 300px);bottom:10px}
     #results{max-height:calc(100vh - 170px)}
   }
 </style>
@@ -187,6 +211,21 @@
   <button class="btn" id="destBtn" aria-label="目的地"></button>
   <button class="btn" id="layerBtn" aria-label="地図と写真の切り替え"></button>
   <button class="btn" id="themeBtn" aria-label="昼夜の表示"></button>
+  <button class="btn" id="setBtn" aria-label="設定"></button>
+</div>
+
+<div id="settings" class="panel abs">
+  <div class="setHead"><b>設定</b><button class="round" id="setClose" aria-label="閉じる"></button></div>
+  <div class="setBody">
+    <h3>移動モード</h3>
+    <div id="modeGrid" class="grid5"></div>
+    <h3>自分のアイコン</h3>
+    <div id="markerRow" class="grid3"></div>
+    <input type="file" id="iconFile" accept="image/*" hidden>
+    <h3>到着メロディ <small>（タップで試聴）</small></h3>
+    <div id="melodyGrid" class="grid5"></div>
+    <p class="note">設定はこの端末に保存されます</p>
+  </div>
 </div>
 
 <div id="arrive">
@@ -208,23 +247,20 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.4.4</div>
+  <div id="ver">v0.5</div>
 </div>
 
 <script>
 'use strict';
 // ============ 設定 ============
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-const ROUTE_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+const ROUTE_BASE = 'https://routing.openstreetmap.de/routed-';   // + car / bike / foot
 const GSI_URL   = 'https://msearch.gsi.go.jp/address-search/AddressSearch?q=';
 const PHOTON_URL= 'https://photon.komoot.io/api/';
 const JAPAN_BBOX= '122,20,154,46';
 const PHOTO_URL = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
-const HEADING_MIN_SPEED = 1.5;   // m/s（約5km/h）未満では向きを更新しない
 const CAR_SCREEN_Y = 0.70;       // 自車を画面の上から70%の位置に置く（横向きは0.62）
-const OFF_ROUTE_M = 50;          // ルートからこれ以上離れたら「外れた」
 const REROUTE_MIN_GAP = 20000;   // 再検索の最短間隔（ms）
-const ARRIVE_M = 30;             // 目的地まで残りこれ以下で到着
 
 // ============ 計算ユーティリティ ============
 const R = 6371008.8, rad = Math.PI/180;
@@ -260,7 +296,32 @@ function sunAltitude(date, lat, lon){
   const H=(gmst*15+lon)*rad-ra;
   return Math.asin(Math.sin(lat*rad)*Math.sin(dec)+Math.cos(lat*rad)*Math.cos(dec)*Math.cos(H))/rad;
 }
+// ============ 移動モード ============
+// profile: ルート検索の種類 / dur: 所要時間の倍率 / minSpd: 向きを更新する最低速度(m/s) / demo: デモの速度[平均,揺れ](km/h)
+const MODES={
+  car: {name:'車',          profile:'car', dur:1,    minSpd:1.5, demo:[40,15]},
+  bus: {name:'バス',        profile:'car', dur:1.25, minSpd:1.5, demo:[30,10]},
+  moto:{name:'バイク',      profile:'car', dur:.95,  minSpd:1.5, demo:[40,15]},
+  kick:{name:'キックボード',profile:'bike',dur:1,    minSpd:1,   demo:[15,3]},
+  bike:{name:'自転車',      profile:'bike',dur:1,    minSpd:1,   demo:[16,5]},
+  tri: {name:'三輪車',      profile:'foot',dur:1.6,  minSpd:.4,  demo:[3,1]},
+  run: {name:'走る人',      profile:'foot',dur:.5,   minSpd:.6,  demo:[10,2]},
+  walk:{name:'歩く人',      profile:'foot',dur:1,    minSpd:.5,  demo:[4.5,.8]},
+  dog: {name:'犬',          profile:'foot',dur:1,    minSpd:.5,  demo:[5,1.5]},
+  baby:{name:'ハイハイ',    profile:'foot',dur:5,    minSpd:.12, demo:[1,.3]}
+};
+// ルートの種類ごとの案内の距離感（m）
+const PROFILES={
+  car: {far:300,near:60,arrive:30,off:50},
+  bike:{far:150,near:30,arrive:20,off:35},
+  foot:{far:100,near:20,arrive:15,off:30}
+};
+function M(){ return MODES[S.mode]||MODES.car; }
+function P(){ return PROFILES[M().profile]; }
 function zoomForSpeed(kmh){
+  const pr=M().profile;
+  if(pr==='foot') return kmh<7?18:17.5;
+  if(pr==='bike') return kmh<15?17.5:17;
   if(kmh<20) return 17; if(kmh<40) return 16.5; if(kmh<60) return 16; if(kmh<80) return 15.5; if(kmh<100) return 15; return 14.5;
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -294,6 +355,28 @@ const ICON={
   search:`<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   mic:`<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3" ${SW}/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" ${SW}/></svg>`
 };
+ICON.gear=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" ${SW}/><path d="M10.3 2.8h3.4l.5 2.4a7.2 7.2 0 0 1 1.9 1.1l2.3-.8 1.7 2.9-1.8 1.6a7.2 7.2 0 0 1 0 2.2l1.8 1.6-1.7 2.9-2.3-.8a7.2 7.2 0 0 1-1.9 1.1l-.5 2.4h-3.4l-.5-2.4a7.2 7.2 0 0 1-1.9-1.1l-2.3.8-1.7-2.9 1.8-1.6a7.2 7.2 0 0 1 0-2.2L3.9 8.4l1.7-2.9 2.3.8a7.2 7.2 0 0 1 1.9-1.1z" ${SW}/></svg>`;
+ICON.close=`<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+ICON.arrow=`<svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z" fill="#1a73e8" stroke="#1a73e8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+ICON.image=`<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" ${SW}/><path d="M3 16l5-5 4 4 3-3 6 6" ${SW}/><path d="M17.5 2.5v5M15 5h5" ${SW}/></svg>`;
+ICON.note=`<svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l11-2.5v12" ${SW}/><circle cx="6.5" cy="17.5" r="2.7" fill="currentColor"/><circle cx="17.5" cy="15" r="2.7" fill="currentColor"/></svg>`;
+ICON.noSound=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" ${SW}/><path d="M6 6l12 12" ${SW}/></svg>`;
+// 移動モードのピクトグラム（横から見た形）
+const F='fill="currentColor"', K='fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+const MODE_ICON={
+  car:`<svg viewBox="0 0 24 24"><path d="M2.5 15.5v-3l2.3-4.4c.4-.8 1.1-1.3 2-1.3h7.8c.8 0 1.5.4 1.9 1l2.8 4 1.7.7c.6.3 1 .8 1 1.5v1.5z" ${F}/><path d="M6.2 11.6l1.5-3h3.6v3zM12.8 11.6v-3h2.1l2.1 3z" fill="#fff"/><circle cx="7" cy="16.3" r="2.4" ${F} stroke="#fff" stroke-width="1.3"/><circle cx="17" cy="16.3" r="2.4" ${F} stroke="#fff" stroke-width="1.3"/></svg>`,
+  bus:`<svg viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="12" rx="2.2" ${F}/><path d="M4 7h4v4H4zM9.5 7h4v4h-4zM15 7h5v4h-5z" fill="#fff"/><circle cx="7" cy="17" r="2.3" ${F} stroke="#fff" stroke-width="1.3"/><circle cx="17" cy="17" r="2.3" ${F} stroke="#fff" stroke-width="1.3"/></svg>`,
+  moto:`<svg viewBox="0 0 24 24"><circle cx="5.5" cy="16" r="3.3" ${K}/><circle cx="18.5" cy="16" r="3.3" ${K}/><path d="M5.5 16l3.5-5h6.5l3 5M15.5 11l-1.5-4h3" ${K}/><path d="M8 9.5h5.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+  kick:`<svg viewBox="0 0 24 24"><circle cx="5" cy="18.5" r="2" ${K}/><circle cx="18.5" cy="18.5" r="2" ${K}/><path d="M5 17.5h10.5l3-13M16 4.5h5" ${K}/></svg>`,
+  bike:`<svg viewBox="0 0 24 24"><circle cx="5.5" cy="15.5" r="3.8" ${K}/><circle cx="18.5" cy="15.5" r="3.8" ${K}/><path d="M5.5 15.5l4-7h6.5l2.5 7M9.5 8.5l3.5 7 3-7M8 8.5h3M15 6h2.5" ${K}/></svg>`,
+  tri:`<svg viewBox="0 0 24 24"><circle cx="17" cy="15" r="4.5" ${K}/><circle cx="5" cy="17.5" r="2.2" ${K}/><path d="M5 17.5h5l3.5-7.5 3.5 5M8 10h4M13.5 10l.8-3.5h2.7" ${K}/></svg>`,
+  run:`<svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2.3" ${F}/><path d="M13.8 7.5l-2.3 6M7.5 9.8l4.3-2 2.7 3 3.5.5M11.5 13.5l3.2 2.5-1.2 5M11.5 13.5l-2.7 3.8-4.3.7" ${K}/></svg>`,
+  walk:`<svg viewBox="0 0 24 24"><circle cx="12.5" cy="3.8" r="2.3" ${F}/><path d="M12.3 7.5v6.5M8.5 12.5l3.8-4.5 3.7 3.8M12.3 14l-3 7M12.3 14l3 7" ${K}/></svg>`,
+  dog:`<svg viewBox="0 0 24 24"><path d="M6 10.5h9l1.5-3.2.3-2.3 1.4.8 1 1.7 2.3.7v1.6l-2.5.6-1 3.1V19h-2v-4.2H8.6V19h-2v-5.2C5.3 13.3 5 12 5 11z" ${F}/><path d="M6 10.8L3 7.5" ${K}/></svg>`,
+  baby:`<svg viewBox="0 0 24 24"><circle cx="17.3" cy="8.2" r="3.4" ${F}/><path d="M14 12H8" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><path d="M14.3 13.2l1 5.8M8.3 13.3l-1.3 5.2H3.5" ${K}/></svg>`
+};
+document.getElementById('setBtn').innerHTML=ICON.gear;
+document.getElementById('setClose').innerHTML=ICON.close;
 document.getElementById('recenter').innerHTML=ICON.recenter;
 document.getElementById('destBtn').innerHTML=ICON.flag;
 document.getElementById('goSearch').innerHTML=ICON.search;
@@ -314,6 +397,7 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
+  mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
   trip:null, statusHold:false,
   lastFix:0, prevFix:null, pickingDest:false, demo:false
@@ -323,15 +407,29 @@ if(Array.isArray(S.dest)) S.dest={p:S.dest,name:''};
 // ============ 音（読み上げ・効果音） ============
 // iPhoneはWeb Audioの音が消音モードで止められるので、ファンファーレはWAVを作って<audio>で鳴らす
 let fanfareEl=null, audioUnlocked=false;
-function makeFanfareWav(){
-  const sr=22050, notes=[[523.25,0,.14],[659.25,.14,.14],[783.99,.28,.14],[1046.5,.42,.5],[783.99,.95,.12],[1046.5,1.07,.9]];
-  const len=Math.ceil(sr*2.1), pcm=new Float32Array(len);
-  notes.forEach(([f,s,d])=>{
+// [周波数, 開始秒, 長さ秒]
+const MELODIES={
+  fanfare:{name:'ファンファーレ',wave:'tri',  notes:[[523.25,0,.14],[659.25,.14,.14],[783.99,.28,.14],[1046.5,.42,.5],[783.99,.95,.12],[1046.5,1.07,.9]]},
+  chime:  {name:'チャイム',      wave:'bell', notes:[[880,0,1.4],[698.46,.5,1.4],[783.99,1.0,1.4],[523.25,1.5,2.0]]},
+  levelup:{name:'レベルアップ',  wave:'sq',   notes:[[523.25,0,.08],[659.25,.08,.08],[783.99,.16,.08],[1046.5,.24,.08],[1318.5,.32,.08],[1568,.40,.08],[2093,.48,.6]]},
+  wa:     {name:'和風',          wave:'pluck',notes:[[587.33,0,.6],[659.25,.22,.6],[783.99,.44,.6],[880,.66,.6],[987.77,.88,.5],[880,1.1,.5],[1174.7,1.32,1.4]]},
+  none:   {name:'なし',          wave:'tri',  notes:[]}
+};
+function makeMelodyWav(key){
+  const mel=MELODIES[key]||MELODIES.fanfare, sr=22050;
+  const end=mel.notes.reduce((m,[f,s,d])=>Math.max(m,s+d),0)+.2;
+  const len=Math.max(1,Math.ceil(sr*end)), pcm=new Float32Array(len);
+  mel.notes.forEach(([f,s,d])=>{
     const a=Math.floor(s*sr), n=Math.floor((d+.05)*sr);
     for(let i=0;i<n && a+i<len;i++){
-      const t=i/sr, env=Math.min(1,t/.02)*Math.exp(-t*4.5/d);
-      const ph=(t*f)%1, tri=4*Math.abs(ph-.5)-1;      // 三角波
-      pcm[a+i]+=tri*env*.35;
+      const t=i/sr, ph=(t*f)%1; let x, env;
+      switch(mel.wave){
+        case 'bell':  x=Math.sin(2*Math.PI*f*t)+.35*Math.sin(2*Math.PI*f*2.76*t)*Math.exp(-t*6); env=Math.min(1,t/.005)*Math.exp(-t*3/d)*.55; break;
+        case 'sq':    x=(ph<.5?1:-1)*.5; env=Math.min(1,t/.005)*Math.exp(-t*2.5/d)*.45; break;
+        case 'pluck': x=Math.sin(2*Math.PI*f*t)+.5*Math.sin(4*Math.PI*f*t)*Math.exp(-t*8)+.25*Math.sin(6*Math.PI*f*t)*Math.exp(-t*12); env=Math.min(1,t/.003)*Math.exp(-t*5/d)*.5; break;
+        default:      x=4*Math.abs(ph-.5)-1; env=Math.min(1,t/.02)*Math.exp(-t*4.5/d)*.35;
+      }
+      pcm[a+i]+=x*env;
     }
   });
   const buf=new ArrayBuffer(44+len*2), v=new DataView(buf);
@@ -342,10 +440,15 @@ function makeFanfareWav(){
   for(let i=0;i<len;i++) v.setInt16(44+i*2, Math.max(-1,Math.min(1,pcm[i]))*32767, true);
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
+function setMelody(key, preview){   // 設定で選んだときもボタン操作の中なので、そのまま鳴らせる
+  if(fanfareEl){ try{ fanfareEl.pause(); }catch(e){} }
+  fanfareEl=new Audio(makeMelodyWav(key)); fanfareEl.preload='auto';
+  if(preview && key!=='none'){ const p=fanfareEl.play(); if(p&&p.catch) p.catch(()=>{}); audioUnlocked=true; }
+}
 function unlockAudio(){   // ボタンを押したタイミングで音を解禁しておく（iPhoneの決まり）
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   try{
-    if(!fanfareEl){ fanfareEl=new Audio(makeFanfareWav()); fanfareEl.preload='auto'; }
+    if(!fanfareEl){ fanfareEl=new Audio(makeMelodyWav(S.melody)); fanfareEl.preload='auto'; }
     if(!audioUnlocked){
       fanfareEl.muted=true;
       const p=fanfareEl.play();
@@ -373,7 +476,7 @@ function speak(text, {urgent=false}={}){
   }catch(e){}
 }
 function fanfare(){
-  if(!S.voice || !fanfareEl) return;
+  if(!S.voice || !fanfareEl || S.melody==='none') return;
   try{ fanfareEl.muted=false; fanfareEl.currentTime=0; const p=fanfareEl.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
 }
 function renderVoice(){
@@ -394,9 +497,30 @@ const map=new maplibregl.Map({
 });
 map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
 
-const carEl=document.createElement('div');
-carEl.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(26,115,232,.18)"/><path d="M23 6 L36 37 L23 30 L10 37 Z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
-const carMarker=new maplibregl.Marker({element:carEl, rotationAlignment:'map', pitchAlignment:'map'});
+// 自分のアイコン：矢印は地図に沿って回転。モードの絵と画像は立てたまま、外周の小さな三角で向きを示す
+let carMarker=null, ptrEl=null;
+function buildMarker(){
+  const wasOn=!!(carMarker && S.pos);
+  if(carMarker) carMarker.remove();
+  const el=document.createElement('div'); ptrEl=null;
+  if(S.marker==='arrow'){
+    el.innerHTML='<svg class="car" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(26,115,232,.18)"/><path d="M23 6 L36 37 L23 30 L10 37 Z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+    carMarker=new maplibregl.Marker({element:el, rotationAlignment:'map', pitchAlignment:'map'});
+  }else{
+    el.className='me';
+    const inner=(S.marker==='custom' && S.customIcon) ? `<img src="${S.customIcon}" alt="">` : MODE_ICON[S.mode];
+    el.innerHTML=`<div class="ptr"><i></i></div><div class="badge">${inner}</div>`;
+    ptrEl=el.querySelector('.ptr');
+    carMarker=new maplibregl.Marker({element:el, rotationAlignment:'viewport', pitchAlignment:'viewport'});
+  }
+  if(wasOn){ carMarker.setLngLat(S.pos).addTo(map); updateMarkerHeading(); }
+}
+function updateMarkerHeading(){
+  if(!carMarker) return;
+  if(ptrEl) ptrEl.style.transform=`rotate(${S.heading-map.getBearing()}deg)`;
+  else carMarker.setRotation(S.heading);
+}
+buildMarker();
 const flagEl=document.createElement('div'); flagEl.className='flag'; flagEl.textContent='🏁';
 const destMarker=new maplibregl.Marker({element:flagEl, anchor:'bottom-left', offset:[-4,0]});
 
@@ -439,7 +563,7 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
   let spd=(gpsSpeed!=null && !isNaN(gpsSpeed) && gpsSpeed>=0) ? gpsSpeed : null;
   if(spd==null && S.prevFix){ const dt=(now-S.prevFix.t)/1000; if(dt>0) spd=distance(S.prevFix.p,p)/dt; }
   let hd=null;
-  if(spd!=null && spd>=HEADING_MIN_SPEED){
+  if(spd!=null && spd>=M().minSpd){
     if(gpsHeading!=null && !isNaN(gpsHeading) && gpsHeading>=0) hd=gpsHeading;
     else if(S.prevFix && distance(S.prevFix.p,p)>3) hd=bearing(S.prevFix.p,p);
   }
@@ -459,13 +583,13 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
 function animateTo(p, hd, dur){
   if(anim) cancelAnimationFrame(anim.raf);
   const from=S.pos||p, fromH=S.heading, t0=performance.now();
-  if(!S.pos){ S.pos=p; carMarker.setLngLat(p).addTo(map); }
+  if(!S.pos){ S.pos=p; carMarker.setLngLat(p).addTo(map); updateMarkerHeading(); }
   if(S.follow) moveCamera(p, hd, dur);
   const step=()=>{
     const t=dur?Math.min(1,(performance.now()-t0)/dur):1;
     S.pos=[from[0]+(p[0]-from[0])*t, from[1]+(p[1]-from[1])*t];
     S.heading=lerpAngle(fromH, hd, t);
-    carMarker.setLngLat(S.pos).setRotation(S.heading);
+    carMarker.setLngLat(S.pos); updateMarkerHeading();
     updateDest();
     if(t<1) anim.raf=requestAnimationFrame(step);
   };
@@ -562,11 +686,12 @@ function guide(){
   const m=S.route.man.find(x=>x.along>at+8) || S.route.man[S.route.man.length-1];
   S.nextMan=m;
   const d=m.along-at;
-  const v=Math.max((S.speedKmh||0)/3.6, 8);
-  const farD=Math.min(2000, Math.max(300, Math.round(v*25/100)*100));
-  const nearD=Math.max(60, v*7);
+  const v=Math.max((S.speedKmh||0)/3.6, M().minSpd);
+  const pf=P();
+  const farD=Math.min(2000, Math.max(pf.far, Math.round(v*25/50)*50));
+  const nearD=Math.max(pf.near, v*7);
   if(!m.near && d<=nearD){ m.near=m.far=true; speak(m.arrive?'まもなく目的地です':`まもなく、${m.say}`); }
-  else if(!m.far && d<=farD && d>nearD+80){ m.far=true; speak(`${distPhrase(d)}、${m.say}`); }
+  else if(!m.far && d<=farD && d>nearD+Math.min(80,P().far/3)){ m.far=true; speak(`${distPhrase(d)}、${m.say}`); }
   updateTurnCard();
 }
 
@@ -576,15 +701,15 @@ async function fetchRoute(isReroute){
   if(!S.dest || !a || S.routeFetching) return;
   S.routeFetching=true; S.lastRouteFetch=Date.now();
   const b=S.dest.p;
-  const bear=((S.speedKmh||0)>8 && S.gpsHeading!=null)?`&bearings=${Math.round(S.gpsHeading)},60;`:'';
-  const url=`${ROUTE_URL}${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=full&geometries=geojson&steps=true${bear}`;
+  const bear=(M().profile==='car' && (S.speedKmh||0)>8 && S.gpsHeading!=null)?`&bearings=${Math.round(S.gpsHeading)},60;`:'';
+  const url=`${ROUTE_BASE}${M().profile}/route/v1/driving/${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=full&geometries=geojson&steps=true${bear}`;
   if(!isReroute) setStatus('ルートを検索中…');
   try{
     const res=await fetch(url); const js=await res.json();
     if(js.code!=='Ok' || !js.routes || !js.routes.length) throw new Error(js.code||'no route');
     const r=js.routes[0], coords=r.geometry.coordinates;
     const cum=[0]; for(let i=1;i<coords.length;i++) cum.push(cum[i-1]+distance(coords[i-1],coords[i]));
-    S.route={coords, cum, total:cum[cum.length-1], distance:r.distance, duration:r.duration,
+    S.route={coords, cum, total:cum[cum.length-1], distance:r.distance, duration:r.duration*M().dur,
              steps:(r.legs[0]&&r.legs[0].steps)||[]};
     S.route.man=buildManeuvers(S.route);
     S.offCount=0; S.progress=null; S.arrived=false; S.nextMan=null;
@@ -594,7 +719,7 @@ async function fetchRoute(isReroute){
     }else{
       setStatus('');
       S.trip={start:Date.now(), dist:0};
-      speak(`ルート案内を開始します。目的地まで${sayDist(S.route.total)}、${fmtDur(r.duration)}です`,{urgent:true});
+      speak(`ルート案内を開始します。目的地まで${sayDist(S.route.total)}、${fmtDur(S.route.duration)}です`,{urgent:true});
       showOverview();
     }
     if(S.demo) demoUseRoute();
@@ -615,10 +740,11 @@ function checkRoute(p){
   if(!S.dest || S.arrived) return;
   if(S.route){ S.progress=projectOnRoute(S.route,p); drawRoute(); }
   const remain=S.route&&S.progress ? S.route.total-S.progress.along : Infinity;
-  if(distance(p,S.dest.p)<ARRIVE_M || (remain<ARRIVE_M && S.progress.d<OFF_ROUTE_M)){ arrive(); return; }
+  const pf=P();
+  if(distance(p,S.dest.p)<pf.arrive || (remain<pf.arrive && S.progress.d<pf.off)){ arrive(); return; }
   if(!S.route) return;
   guide();
-  const tol=Math.max(OFF_ROUTE_M, (S.accuracy||0)*1.5);
+  const tol=Math.max(pf.off, (S.accuracy||0)*1.5);
   if(S.progress.d>tol) S.offCount++; else S.offCount=0;
   if(!S.demo && S.offCount>=3 && Date.now()-S.lastRouteFetch>REROUTE_MIN_GAP){ S.offCount=0; fetchRoute(true); }
 }
@@ -643,7 +769,7 @@ function arrive(){
   document.getElementById('arriveStats').innerHTML=st.map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join('');
   document.getElementById('arrive').style.display='flex';
   fanfare();
-  setTimeout(()=>speak('目的地に到着しました。おつかれさまでした！',{urgent:true}), S.voice&&fanfareEl?2000:0);
+  setTimeout(()=>speak('目的地に到着しました。おつかれさまでした！',{urgent:true}), S.voice&&fanfareEl&&S.melody!=='none'?Math.min(2600,fanfareEl.duration*1000||2000):0);
   confetti();
 }
 function confetti(){
@@ -683,7 +809,7 @@ function updateDest(){
   const main=document.getElementById('destMain'), sub=document.getElementById('destSub');
   if(!S.pos){ main.textContent='--'; sub.textContent=name+'現在地を待っています'; return; }
   const d=distance(S.pos,S.dest.p), b=bearing(S.pos,S.dest.p), diff=angleDiff(b,S.heading);
-  const moving=S.speedKmh!=null && S.speedKmh/3.6>=HEADING_MIN_SPEED;
+  const moving=S.speedKmh!=null && S.speedKmh/3.6>=M().minSpd;
   const dirTxt=`${absDir(b)}${moving?' / '+relDir(diff):''}`;
   if(S.route && S.progress && !S.arrived){
     const remain=Math.max(0,S.route.total-S.progress.along);
@@ -699,6 +825,7 @@ function updateDest(){
   if(S.nextMan) updateTurnCard();
 }
 map.on('rotate',()=>{
+  updateMarkerHeading();
   document.querySelector('#compass svg').style.transform=`rotate(${-map.getBearing()}deg)`;
   if(S.dest&&S.pos) document.getElementById('destArrow').style.transform=`rotate(${bearing(S.pos,S.dest.p)-map.getBearing()}deg)`;
 });
@@ -866,6 +993,54 @@ document.getElementById('layerBtn').onclick=()=>{
 };
 renderLayer();
 
+// ============ 設定画面 ============
+function openSettings(){ closeSheet(); setPicking(false); renderSettings(); document.getElementById('settings').style.display='flex'; document.body.classList.add('sheetOpen'); }
+function closeSettings(){ document.getElementById('settings').style.display='none'; document.body.classList.remove('sheetOpen'); }
+document.getElementById('setBtn').onclick=()=>{ document.getElementById('settings').style.display==='flex'?closeSettings():openSettings(); };
+document.getElementById('setClose').onclick=closeSettings;
+function renderSettings(){
+  document.getElementById('modeGrid').innerHTML=Object.entries(MODES).map(([k,m])=>
+    `<button class="tile${S.mode===k?' sel':''}" data-mode="${k}">${MODE_ICON[k]}${m.name}</button>`).join('');
+  const custom=S.customIcon?`<img src="${S.customIcon}" alt="">`:ICON.image;
+  document.getElementById('markerRow').innerHTML=
+    `<button class="tile${S.marker==='mode'?' sel':''}" data-marker="mode">${MODE_ICON[S.mode]}モードの絵</button>`+
+    `<button class="tile${S.marker==='arrow'?' sel':''}" data-marker="arrow">${ICON.arrow}矢印</button>`+
+    `<button class="tile${S.marker==='custom'?' sel':''}" data-marker="custom">${custom}${S.customIcon?'画像':'画像を選ぶ'}</button>`+
+    (S.customIcon?`<span></span><span></span><button class="linkBtn" id="reIcon">画像を選び直す</button>`:'');
+  document.getElementById('melodyGrid').innerHTML=Object.entries(MELODIES).map(([k,m])=>
+    `<button class="tile${S.melody===k?' sel':''}" data-melody="${k}">${k==='none'?ICON.noSound:ICON.note}${m.name}</button>`).join('');
+  const re=document.getElementById('reIcon'); if(re) re.onclick=()=>document.getElementById('iconFile').click();
+}
+document.getElementById('modeGrid').onclick=e=>{
+  const t=e.target.closest('[data-mode]'); if(!t) return;
+  S.mode=t.dataset.mode; store.set('mode',S.mode); renderSettings(); buildMarker(); toast(M().name+'モード');
+  if(S.dest && (S.prevFix||S.pos)){ S.route=null; S.progress=null; S.nextMan=null; drawRoute(); updateTurnCard(); fetchRoute(false); }
+};
+document.getElementById('markerRow').onclick=e=>{
+  const t=e.target.closest('[data-marker]'); if(!t) return;
+  if(t.dataset.marker==='custom' && !S.customIcon){ document.getElementById('iconFile').click(); return; }
+  S.marker=t.dataset.marker; store.set('marker',S.marker); renderSettings(); buildMarker();
+};
+document.getElementById('melodyGrid').onclick=e=>{
+  const t=e.target.closest('[data-melody]'); if(!t) return;
+  S.melody=t.dataset.melody; store.set('melody',S.melody); renderSettings(); setMelody(S.melody,true);
+};
+// 画像は真ん中を正方形に切り抜いて小さくしてから保存
+document.getElementById('iconFile').onchange=e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const img=new Image(), url=URL.createObjectURL(f);
+  img.onload=()=>{
+    const s=Math.min(img.width,img.height), c=document.createElement('canvas'); c.width=c.height=128;
+    c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);
+    URL.revokeObjectURL(url);
+    S.customIcon=c.toDataURL('image/jpeg',.85); S.marker='custom';
+    store.set('customIcon',S.customIcon); store.set('marker','custom');
+    renderSettings(); buildMarker(); toast('アイコンを変えました');
+  };
+  img.onerror=()=>toast('画像を読み込めませんでした');
+  img.src=url; e.target.value='';
+};
+
 // ============ ステータス ============
 function setStatus(msg){ const el=document.getElementById('status'); el.textContent=msg; el.style.display=msg?'block':'none'; }
 function flashStatus(msg){ S.statusHold=true; setStatus(msg); setTimeout(()=>{ S.statusHold=false; if(!S.arrived) setStatus(''); },3000); }
@@ -905,7 +1080,8 @@ function startDemo(){
     demo.t++;
     const n=demo.path.length;
     const atEnd=!demo.loop && demo.i>=n-1;
-    const kmh=atEnd?0:40+15*Math.sin(demo.t/12);
+    const [avg,sw]=M().demo;
+    const kmh=atEnd?0:Math.max(.3,avg+sw*Math.sin(demo.t/12));
     let left=kmh/3.6*demo.speedUp;
     while(left>0){
       if(!demo.loop && demo.i>=n-1) break;
