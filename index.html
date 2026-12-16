@@ -25,6 +25,11 @@
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--text);
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   #map{position:absolute;inset:0}
+  /* iPhoneのホーム画面アプリでは、ステータスバーを透過にすると高さがその分だけ足りず下に黒帯が出る。その分を足す */
+  @media (display-mode: standalone){
+    html,body{height:calc(100% + env(safe-area-inset-top))}
+    body{position:relative}
+  }
   .dark:not(.photo) #map .maplibregl-canvas{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
   .dark.photo #map .maplibregl-canvas{filter:brightness(.75)}
 
@@ -200,7 +205,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.4.1</div>
+  <div id="ver">v0.4.2</div>
 </div>
 
 <script>
