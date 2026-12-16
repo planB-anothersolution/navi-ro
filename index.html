@@ -66,17 +66,19 @@
   #buttons{position:absolute;right:10px;bottom:calc(var(--bot) + var(--dock));display:flex;flex-direction:column;gap:10px}
   .btn{width:56px;height:56px;border:none;border-radius:16px;background:var(--panel);color:var(--text);
     box-shadow:var(--shadow);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
-  .btn .ic{font-size:20px;line-height:1}
+  .btn svg{width:34px;height:34px}
+  .round svg{width:24px;height:24px}
   .btn.on{outline:3px solid var(--accent)}
   #recenter{display:none}
+  #toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.9);padding:10px 18px;border-radius:999px;
+    background:rgba(0,0,0,.72);color:#fff;font-size:16px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .sheetOpen #turnCard{visibility:hidden}
   /* 音声：ONは青く塗る、OFFは赤い斜線（押せることは変わらないので色は薄くしない） */
   #voiceBtn.voiceOn{background:var(--accent);color:#fff}
-  #voiceBtn .ic{position:relative}
-  #voiceBtn.voiceOff .ic::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:3px;background:#e53935;border-radius:2px;transform:rotate(-40deg)}
-  #voiceBtn.voiceOff #voiceLabel{color:#e53935}
   /* 方位磁針（タップで 進行方向が上 ⇄ 北が上） */
-  #compass svg{width:30px;height:30px;transition:transform .3s linear}
+  #compass svg{width:40px;height:40px;transition:transform .3s linear}
+  #compass.northUp{outline:2px solid var(--border)}
 
 
   #hint{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;padding:12px 14px;font-size:15px;text-align:center;display:none}
@@ -163,8 +165,8 @@
 <div id="sheet" class="panel abs">
   <form id="searchForm" autocomplete="off">
     <input id="q" type="search" enterkeyhint="search" placeholder="施設名・住所で検索">
-    <button class="round" id="micBtn" type="button" aria-label="音声で入力">🎤</button>
-    <button class="round" id="goSearch" type="submit" aria-label="検索">🔍</button>
+    <button class="round" id="micBtn" type="button" aria-label="音声で入力"></button>
+    <button class="round" id="goSearch" type="submit" aria-label="検索"></button>
   </form>
   <div id="results"></div>
   <div id="sheetBtns">
@@ -176,14 +178,15 @@
 
 <div id="speedBox" class="panel abs"><div id="speed">--</div><div id="speedUnit">km/h</div></div>
 <div id="status" class="panel abs"></div>
+<div id="toast"></div>
 
 <div id="buttons">
-  <button class="btn" id="recenter"><span class="ic">◎</span>現在地</button>
-  <button class="btn" id="voiceBtn"><span class="ic" id="voiceIc">🔊</span><span id="voiceLabel">音声ON</span></button>
-  <button class="btn" id="compass" aria-label="地図の向き"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/><path d="M15 3 L19 15 L11 15 Z" fill="#e53935"/><path d="M15 27 L19 15 L11 15 Z" fill="currentColor" fill-opacity=".55"/><text x="15" y="12.5" font-size="6" font-weight="700" text-anchor="middle" fill="#fff">N</text></svg><span id="orientLabel">進行方向</span></button>
-  <button class="btn" id="destBtn"><span class="ic">🏁</span>目的地</button>
-  <button class="btn" id="layerBtn"><span class="ic" id="layerIc">🗺</span><span id="layerLabel">地図</span></button>
-  <button class="btn" id="themeBtn"><span class="ic" id="themeIc">🌓</span><span id="themeLabel">自動</span></button>
+  <button class="btn" id="recenter" aria-label="現在地に戻る"></button>
+  <button class="btn" id="voiceBtn" aria-label="音声案内"></button>
+  <button class="btn" id="compass" aria-label="地図の向き"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/><path d="M15 3 L19.5 15 L10.5 15 Z" fill="#e53935"/><path d="M15 27 L19.5 15 L10.5 15 Z" fill="currentColor" fill-opacity=".55"/><text x="15" y="12.6" font-size="6.5" font-weight="800" text-anchor="middle" fill="#fff">N</text></svg></button>
+  <button class="btn" id="destBtn" aria-label="目的地"></button>
+  <button class="btn" id="layerBtn" aria-label="地図と写真の切り替え"></button>
+  <button class="btn" id="themeBtn" aria-label="昼夜の表示"></button>
 </div>
 
 <div id="arrive">
@@ -205,7 +208,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.4.3</div>
+  <div id="ver">v0.4.4</div>
 </div>
 
 <script>
@@ -273,6 +276,33 @@ function projectOnRoute(route, p){
   }
   best.along=route.cum[best.i]+best.t*(route.cum[best.i+1]-route.cum[best.i]);
   return best;
+}
+
+// ============ アイコン（ピクトグラム） ============
+const SW='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const ICON={
+  voiceOn:`<svg viewBox="0 0 24 24"><path d="M3.5 9h4l5-4.5v15l-5-4.5h-4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" ${SW}/></svg>`,
+  voiceOff:`<svg viewBox="0 0 24 24"><path d="M3.5 9h4l5-4.5v15l-5-4.5h-4z" fill="currentColor" fill-opacity=".55"/><path d="M16 9l5.5 6M21.5 9L16 15" fill="none" stroke="#e53935" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  flag:`<svg viewBox="0 0 24 24"><path d="M5 21V3.5" ${SW}/><rect x="5.5" y="4" width="14" height="10" fill="#fff" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M5.5 4h3.5v3.33H5.5zM12.5 4H16v3.33h-3.5zM9 7.33h3.5v3.33H9zM16 7.33h3.5v3.33H16zM5.5 10.67H9V14H5.5zM12.5 10.67H16V14h-3.5z" fill="#111"/></svg>`,
+  map:`<svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" fill="#34a853" fill-opacity=".18"/><path d="M9 4v13.5M15 6.5V20" ${SW}/><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" ${SW}/></svg>`,
+  photo:`<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" fill="#1a73e8" fill-opacity=".15"/><path d="M2.5 16.5l5.5-5.5 4.5 4.5 3-3 6 6" fill="#34a853" fill-opacity=".35"/><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" ${SW}/><path d="M2.5 16l5.5-5.5 4.5 4.5 3-3 6 6" ${SW}/><circle cx="16.5" cy="9" r="1.8" fill="#f9a825"/></svg>`,
+  auto:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" ${SW}/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/><text x="7.6" y="15" font-size="7.5" font-weight="800" text-anchor="middle" fill="currentColor">A</text></svg>`,
+  sun:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#f9a825"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" fill="none" stroke="#f9a825" stroke-width="2" stroke-linecap="round"/></svg>`,
+  moon:`<svg viewBox="0 0 24 24"><path d="M20 14.6A8.3 8.3 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" fill="#ffca28"/></svg>`,
+  recenter:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" ${SW}/><circle cx="12" cy="12" r="2.6" fill="#1a73e8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" ${SW}/></svg>`,
+  search:`<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  mic:`<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3" ${SW}/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" ${SW}/></svg>`
+};
+document.getElementById('recenter').innerHTML=ICON.recenter;
+document.getElementById('destBtn').innerHTML=ICON.flag;
+document.getElementById('goSearch').innerHTML=ICON.search;
+document.getElementById('micBtn').innerHTML=ICON.mic;
+// 切り替えたときに、いまの状態を短く知らせる（ボタンには文字を書かない代わり）
+let toastTimer=null;
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),1400);
 }
 
 // ============ 状態 ============
@@ -349,11 +379,10 @@ function fanfare(){
 function renderVoice(){
   const b=document.getElementById('voiceBtn');
   b.classList.toggle('voiceOn',S.voice); b.classList.toggle('voiceOff',!S.voice);
-  document.getElementById('voiceIc').textContent=S.voice?'🔊':'🔈';
-  document.getElementById('voiceLabel').textContent=S.voice?'音声ON':'音声OFF';
+  b.innerHTML=S.voice?ICON.voiceOn:ICON.voiceOff;
 }
 document.getElementById('voiceBtn').onclick=()=>{
-  S.voice=!S.voice; store.set('voice',S.voice); renderVoice(); unlockAudio();
+  S.voice=!S.voice; store.set('voice',S.voice); renderVoice(); unlockAudio(); toast(S.voice?'音声案内 ON':'音声案内 OFF');
   if(!S.voice){ try{ speechSynthesis.cancel(); }catch(e){} } else speak('音声案内をオンにしました',{urgent:true});
 };
 renderVoice();
@@ -388,7 +417,7 @@ map.on('load', ()=>{
   map.addLayer({id:'destline',type:'line',source:'destline',
     paint:{'line-color':'#e0287a','line-width':2.5,'line-dasharray':[2,2],'line-opacity':.85},layout:{'line-cap':'round'}});
   if(S.dest) destMarker.setLngLat(S.dest.p).addTo(map);
-  drawRoute(); updateDest();
+  drawRoute(); updateDest(); renderLayer();
   document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(el=>el.classList.remove('maplibregl-compact-show'));
 });
 
@@ -797,17 +826,16 @@ function setFollow(on){
 document.getElementById('recenter').onclick=()=>{ S.overviewUntil=0; setFollow(true); };
 
 function renderOrient(){
-  document.getElementById('orientLabel').textContent=S.headingUp?'進行方向':'北が上';
+  document.getElementById('compass').classList.toggle('northUp',!S.headingUp);
 }
 document.getElementById('compass').onclick=()=>{
-  S.headingUp=!S.headingUp; store.set('headingUp',S.headingUp); renderOrient();
+  S.headingUp=!S.headingUp; store.set('headingUp',S.headingUp); renderOrient(); toast(S.headingUp?'進行方向が上':'北が上');
   if(S.pos && S.follow) moveCamera(S.pos,S.heading,600);
   else map.easeTo({bearing:S.headingUp?S.heading:0,pitch:S.headingUp?40:0,duration:600});
 };
 renderOrient();
 
 // ============ 昼夜テーマ ============
-const THEMES={auto:['🌓','自動'],light:['☀️','昼'],dark:['🌙','夜']};
 function applyTheme(){
   let dark;
   if(S.theme==='auto'){ const ll=S.pos||[139.767,35.681]; dark=sunAltitude(new Date(),ll[1],ll[0]) < -2; }
@@ -815,23 +843,26 @@ function applyTheme(){
   document.documentElement.classList.toggle('dark',dark);
   document.documentElement.classList.toggle('photo',S.layer==='photo');
   document.querySelector('meta[name=theme-color]').content=dark?'#101418':'#ffffff';
-  const [ic,lb]=THEMES[S.theme];
-  document.getElementById('themeIc').textContent=ic; document.getElementById('themeLabel').textContent=lb;
+  document.getElementById('themeBtn').innerHTML=ICON[{auto:'auto',light:'sun',dark:'moon'}[S.theme]];
 }
 document.getElementById('themeBtn').onclick=()=>{
   S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme]; store.set('theme',S.theme); applyTheme();
+  toast({auto:'昼夜を自動で切り替え',light:'いつも昼の表示',dark:'いつも夜の表示'}[S.theme]);
 };
 applyTheme(); setInterval(applyTheme,60000);
 
 function renderLayer(){
   const ph=S.layer==='photo';
-  document.getElementById('layerIc').textContent=ph?'🛰':'🗺';
-  document.getElementById('layerLabel').textContent=ph?'写真':'地図';
-  if(map.getLayer && map.getLayer('photo')) map.setLayoutProperty('photo','visibility',ph?'visible':'none');
+  document.getElementById('layerBtn').innerHTML=ph?ICON.photo:ICON.map;
+  if(map.getLayer && map.getLayer('photo')){
+    map.setLayoutProperty('photo','visibility',ph?'visible':'none');
+    // 写真のときは3Dの建物を消す（写真を隠してしまうので）
+    (map.getStyle().layers||[]).filter(l=>l.type==='fill-extrusion').forEach(l=>map.setLayoutProperty(l.id,'visibility',ph?'none':'visible'));
+  }
   applyTheme();
 }
 document.getElementById('layerBtn').onclick=()=>{
-  S.layer=S.layer==='photo'?'map':'photo'; store.set('layer',S.layer); renderLayer();
+  S.layer=S.layer==='photo'?'map':'photo'; store.set('layer',S.layer); renderLayer(); toast(S.layer==='photo'?'写真地図':'通常の地図');
 };
 renderLayer();
 
