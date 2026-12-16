@@ -73,16 +73,6 @@
   /* 方位磁針（タップで 進行方向が上 ⇄ 北が上） */
   #compass svg{width:30px;height:30px;transition:transform .3s linear}
 
-  /* 横向き：ボタンは2列、目的地は速度とボタンの間 */
-  @media (orientation:landscape) and (max-height:560px){
-    #buttons{display:grid;grid-template-columns:56px 56px;gap:8px;direction:rtl;bottom:var(--bot)}
-    #buttons .btn{direction:ltr}
-    #speedBox{bottom:var(--bot)}
-    #status{bottom:calc(var(--bot) + var(--dock))}
-    #destCard{left:calc(env(safe-area-inset-left) + 106px);right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
-    #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
-    #sheet{left:calc(50% - 260px);right:calc(50% - 260px)}
-  }
 
   #hint{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;padding:12px 14px;font-size:15px;text-align:center;display:none}
   #hint button{margin-left:10px;font-size:14px;border:none;border-radius:999px;padding:6px 12px;background:#ddd;color:#111}
@@ -131,6 +121,17 @@
 
   .car{width:46px;height:46px}
   .flag{font-size:30px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  /* 横向き：ボタンは2列、目的地は速度とボタンの間 */
+  @media (orientation:landscape) and (max-height:560px){
+    #buttons{display:grid;grid-template-columns:56px 56px;gap:8px;direction:rtl;bottom:var(--bot)}
+    #buttons .btn{direction:ltr}
+    #speedBox{bottom:var(--bot)}
+    #status{bottom:calc(var(--bot) + var(--dock))}
+    #destCard{left:calc(env(safe-area-inset-left) + 106px);right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
+    #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
+    #sheet{left:calc(50% - 280px);right:calc(50% - 280px);max-height:calc(100% - 20px)}
+    #results{max-height:calc(100vh - 170px)}
+  }
 </style>
 </head>
 <body>
@@ -199,7 +200,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.4</div>
+  <div id="ver">v0.4.1</div>
 </div>
 
 <script>
@@ -393,6 +394,7 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
   document.getElementById('speed').textContent = S.speedKmh==null?'--':Math.round(S.speedKmh);
   if(!S.arrived && !S.statusHold) setStatus(accuracy!=null && accuracy>50 ? `GPS精度 ±${Math.round(accuracy)}m` : '');
   if(!S.follow && S.overviewUntil && Date.now()>S.overviewUntil && (S.speedKmh||0)>10){ S.overviewUntil=0; setFollow(true); }
+  S.gpsHeading=hd;   // 今回のGPSで向きが分かったときだけ値が入る
   animateTo(p, hd==null?S.heading:hd, dur);
   checkRoute(p);
   if(first && S.dest && !S.route) fetchRoute(false);
@@ -424,7 +426,7 @@ function moveCamera(p, hd, dur){
 }
 
 // ============ 案内文の組み立て ============
-const MOD={ 'uturn':{a:180,t:'Uターン'}, 'sharp right':{a:135,t:'右方向'}, 'right':{a:90,t:'右方向'},
+const MOD={ 'uturn':{a:0,t:'Uターン',icon:'↩️'}, 'sharp right':{a:135,t:'右方向'}, 'right':{a:90,t:'右方向'},
   'slight right':{a:45,t:'斜め右方向'}, 'straight':{a:0,t:'直進'}, 'slight left':{a:-45,t:'斜め左方向'},
   'left':{a:-90,t:'左方向'}, 'sharp left':{a:-135,t:'左方向'} };
 function sideOf(mod){ return /right/.test(mod||'')?'右':(/left/.test(mod||'')?'左':''); }
@@ -442,7 +444,7 @@ function destOf(st){
 function describe(st){
   const m=st.maneuver||{}, t=m.type, mod=m.modifier, M=MOD[mod]||{a:0,t:''};
   const road=roadOf(st), dest=destOf(st), side=sideOf(mod);
-  let base='', angle=M.a, icon=null;
+  let base='', angle=M.a, icon=M.icon||null;
   switch(t){
     case 'arrive': return {say:'目的地です', label:'目的地', angle:0, icon:'🏁', arrive:true};
     case 'depart': case 'exit roundabout': case 'exit rotary': return null;
@@ -517,7 +519,8 @@ async function fetchRoute(isReroute){
   if(!S.dest || !a || S.routeFetching) return;
   S.routeFetching=true; S.lastRouteFetch=Date.now();
   const b=S.dest.p;
-  const url=`${ROUTE_URL}${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=full&geometries=geojson&steps=true`;
+  const bear=((S.speedKmh||0)>8 && S.gpsHeading!=null)?`&bearings=${Math.round(S.gpsHeading)},60;`:'';
+  const url=`${ROUTE_URL}${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=full&geometries=geojson&steps=true${bear}`;
   if(!isReroute) setStatus('ルートを検索中…');
   try{
     const res=await fetch(url); const js=await res.json();
@@ -696,6 +699,7 @@ document.getElementById('results').onclick=e=>{
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   const mic=document.getElementById('micBtn'), q=document.getElementById('q');
+  mic.style.display='flex';
   const PH='施設名・住所で検索';
   const ERR={'not-allowed':'マイクが許可されていません','service-not-allowed':'この画面では音声入力が使えません',
     'no-speech':'声が聞き取れませんでした','audio-capture':'マイクが使えません','network':'音声認識の通信に失敗しました'};
