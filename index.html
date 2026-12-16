@@ -126,7 +126,18 @@
   #poi.closed #poiHead{padding-bottom:0}
   .poiRow{display:flex;align-items:center;gap:5px;padding:5px 4px;border-radius:10px;font-size:13px;cursor:pointer;min-height:24px}
   .poiRow:active{background:var(--hl)}
-  .poiRow .pic svg{width:20px;height:20px;display:block}
+  .poiRow .pic svg{width:22px;height:22px;display:block}
+  .poiRow .pic.hasLogo{background:#fff;border-radius:6px;padding:2px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;flex:none}
+  .poiRow .pic img{max-width:100%;max-height:100%;display:block}
+  /* 走行中：店名を隠し、ロゴ・◀▶・距離を大きく */
+  #poi.moving{width:auto}
+  #poi.moving .nm{display:none}
+  #poi.moving .poiRow{gap:8px;padding:5px 6px}
+  #poi.moving .pic svg{width:30px;height:30px}
+  #poi.moving .pic.hasLogo{width:38px;height:38px;border-radius:8px}
+  #poi.moving .sd{font-size:17px;padding:2px 7px;border-radius:8px}
+  #poi.moving .ds{font-size:16px;font-weight:800;color:var(--text);min-width:52px;text-align:right}
+  #poi.moving .poiRow.R .ds{order:-1;text-align:left}
   .poiRow .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
   .poiRow .ds{font-size:12px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
   .poiRow .sd{font-size:12px;font-weight:800;color:var(--onAccent);background:var(--accent);border-radius:6px;padding:1px 4px;line-height:1.3}
@@ -293,6 +304,7 @@
     <label class="toggle"><input type="checkbox" data-poicat="conv"><span>コンビニ</span></label>
     <label class="toggle"><input type="checkbox" data-poicat="fuel"><span>ガソリンスタンド（車・バス・バイクのとき）</span></label>
     <label class="toggle"><input type="checkbox" data-poicat="food"><span>飲食チェーン・カフェ</span></label>
+    <label class="toggle"><input type="checkbox" id="poiVoiceChk"><span>近づいたら音声で知らせる（「まもなく左側、◯◯です」）</span></label>
     <div class="seg" id="poiBaseSeg"><button data-base="500">500m</button><button data-base="1000">1km</button><button data-base="2000">2km</button></div>
     <p class="note" style="margin-top:6px">先を探す距離。時速60km以上で2倍、90km以上で3倍に自動で伸ばします</p>
     <h3>地図の保存と通信量</h3>
@@ -322,7 +334,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.8</div>
+  <div id="ver">v0.8.1</div>
 </div>
 
 <script>
@@ -516,7 +528,7 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
-  poiCats: store.get('poiCats',{conv:true,fuel:true,food:true}), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), pois:[],
+  poiCats: store.get('poiCats',{conv:true,fuel:true,food:true}), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), poiVoice: store.get('poiVoice',true), pois:[],
   color: store.get('color','#1a73e8'), prefetch: store.get('prefetch',true), fast:false, parkingShown:null, meter: store.get('meter','digital'),
   mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
@@ -939,6 +951,33 @@ const POI_ICON={
   cafe:`<svg viewBox="0 0 24 24" style="color:#8d6e63"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v3M12 3.5v3" ${SW}/></svg>`
 };
 const poiQ={busy:false,at:null,t:0,key:''};
+// ---- ロゴ：お店のデータに付いているブランドのWikidata → ウィキメディア・コモンズのロゴ画像（無ければアイコン） ----
+const logoFile=store.get('logoFile',{});   // Wikidata番号 → コモンズのファイル名（無いときは空文字）
+async function loadLogos(qids){
+  const need=[...new Set(qids.filter(q=>/^Q\d+$/.test(q) && !(q in logoFile)))].slice(0,50);
+  if(!need.length) return;
+  try{
+    const js=await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${need.join('|')}&props=claims&format=json&origin=*`)).json();
+    for(const q of need){
+      const cl=js.entities&&js.entities[q]&&js.entities[q].claims&&js.entities[q].claims.P154;
+      logoFile[q]=(cl&&cl[0]&&cl[0].mainsnak&&cl[0].mainsnak.datavalue&&cl[0].mainsnak.datavalue.value)||'';
+    }
+    store.set('logoFile',logoFile); renderPoi();
+  }catch(e){}
+}
+function logoUrl(q){ const f=q&&logoFile[q]; return f?`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=96`:''; }
+function logoFallback(img){ const cat=img.dataset.cat; img.parentNode.classList.remove('hasLogo'); img.outerHTML=POI_ICON[cat]; }
+// ---- 近づいたら音声で知らせる（曲がり角の案内と重なるときは控える） ----
+const poiSaid=new Set(); let poiSaidAt=0;
+function poiAnnounce(list){
+  if(!S.poiVoice || !S.voice || !list.length) return;
+  const v=(S.speedKmh||0)/3.6, near=Math.max(120, v*8);
+  const o=list[0]; if(o.ahead>near || poiSaid.has(o.id)) return;
+  if(Date.now()-poiSaidAt<15000) return;
+  if(S.nextMan && S.progress && S.nextMan.along-S.progress.along<300 && !S.nextMan.arrive) return;
+  poiSaid.add(o.id); poiSaidAt=Date.now();
+  speak(`まもなく${o.side==='L'?'左':'右'}側、${o.name}です`);
+}
 function isCarMode(){ return M().profile==='car'; }
 function poiLook(){   // 先読み距離（m）
   const v=S.speedKmh||0, mult=v>=90?3:v>=60?2:1;
@@ -985,8 +1024,9 @@ async function maybeFetchPoi(){
       const t=e.tags||{}, p=e.type==='node'?[e.lon,e.lat]:(e.center?[e.center.lon,e.center.lat]:null);
       const cat=t.shop==='convenience'?'conv':t.amenity==='fuel'?'fuel':t.amenity==='cafe'?'cafe':'food';
       const name=t['brand:ja']||t['name:ja']||t.brand||t.name||{conv:'コンビニ',fuel:'ガソリンスタンド',cafe:'カフェ',food:'飲食店'}[cat];
-      return p&&{p,cat,name,full:t['name:ja']||t.name||name};
+      return p&&{p,cat,name,full:t['name:ja']||t.name||name,id:e.type+e.id,qid:t['brand:wikidata']||''};
     }).filter(Boolean);
+    loadLogos(S.pois.map(o=>o.qid));
   }catch(e){ /* 取れなければ前回の結果のまま */ }
   finally{ poiQ.busy=false; renderPoi(); }
 }
@@ -1022,9 +1062,14 @@ function renderPoi(){
   box.style.display='block'; box.classList.toggle('closed',!S.poiOpen);
   const {L,mult}=poiLook();
   document.getElementById('poiHead').innerHTML=`<span>この先 ${fmtDist(L)}${mult>1?`（×${mult}）`:''}</span><span>${S.poiOpen?'▾':'▸'}</span>`;
-  document.getElementById('poiList').innerHTML=poiShown.length?poiShown.map((o,i)=>
-    `<div class="poiRow ${o.side}" data-i="${i}"><span class="sd sdL">◀</span><span class="pic">${POI_ICON[o.cat]}</span>`+
-    `<span class="nm">${escapeHtml(o.name)}</span><span class="ds">${fmtDist(o.ahead)}</span><span class="sd sdR">▶</span></div>`).join('')
+  // 走行中は店名を隠し、ロゴ（またはアイコン）・◀▶・距離だけにする
+  box.classList.toggle('moving',(S.speedKmh||0)>=10);
+  poiAnnounce(poiShown);
+  document.getElementById('poiList').innerHTML=poiShown.length?poiShown.map((o,i)=>{
+    const lu=logoUrl(o.qid);
+    const pic=lu?`<span class="pic hasLogo"><img src="${lu}" alt="" data-cat="${o.cat}" onerror="logoFallback(this)"></span>`:`<span class="pic">${POI_ICON[o.cat]}</span>`;
+    return `<div class="poiRow ${o.side}" data-i="${i}"><span class="sd sdL">◀</span>${pic}`+
+    `<span class="nm">${escapeHtml(o.name)}</span><span class="ds">${fmtDist(o.ahead)}</span><span class="sd sdR">▶</span></div>`; }).join('')
     :'<div class="poiRow" style="color:var(--sub);font-size:12px;cursor:default">見つかっていません</div>';
 }
 document.getElementById('poiHead').onclick=()=>{ S.poiOpen=!S.poiOpen; store.set('poiOpen',S.poiOpen); renderPoi(); };
@@ -1443,6 +1488,7 @@ function renderSettings(){
     (S.customIcon?`<span></span><span></span><button class="linkBtn" id="reIcon">画像を選び直す</button>`:'');
   document.getElementById('prefetchChk').checked=S.prefetch;
   document.querySelectorAll('[data-poicat]').forEach(ch=>ch.checked=!!S.poiCats[ch.dataset.poicat]);
+  document.getElementById('poiVoiceChk').checked=S.poiVoice;
   document.querySelectorAll('#poiBaseSeg [data-base]').forEach(b=>b.classList.toggle('sel',+b.dataset.base===S.poiBase));
   renderNetStats(); askStats();
   const isPal=PALETTE.includes(S.color);
@@ -1469,6 +1515,7 @@ function setColor(c){ S.color=c; store.set('color',c); applyColor(c);
   document.querySelectorAll('#colorRow .sw').forEach(b=>b.classList.toggle('sel', b.dataset.color===c || (!b.dataset.color && !PALETTE.includes(c)))); }
 document.querySelectorAll('[data-poicat]').forEach(ch=>ch.onchange=()=>{
   S.poiCats={...S.poiCats,[ch.dataset.poicat]:ch.checked}; store.set('poiCats',S.poiCats); poiQ.key=''; maybeFetchPoi(); renderPoi(); });
+document.getElementById('poiVoiceChk').onchange=e=>{ S.poiVoice=e.target.checked; store.set('poiVoice',S.poiVoice); };
 document.getElementById('poiBaseSeg').onclick=e=>{ const b=e.target.closest('[data-base]'); if(!b) return;
   S.poiBase=+b.dataset.base; store.set('poiBase',S.poiBase); renderSettings(); poiQ.key=''; maybeFetchPoi(); renderPoi(); };
 document.getElementById('prefetchChk').onchange=e=>{ S.prefetch=e.target.checked; store.set('prefetch',S.prefetch); if(S.prefetch) prefetchRoute(); };
