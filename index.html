@@ -25,39 +25,64 @@
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--text);
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   #map{position:absolute;inset:0}
-  .dark #map .maplibregl-canvas{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+  .dark:not(.photo) #map .maplibregl-canvas{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+  .dark.photo #map .maplibregl-canvas{filter:brightness(.75)}
 
   .panel{background:var(--panel);border-radius:14px;box-shadow:var(--shadow);
     -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
   .abs{position:absolute}
 
-  /* 上部：目的地カード＋次の曲がり角 */
-  #top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;flex-direction:column;gap:8px}
-  #destCard{padding:10px 14px;display:none;align-items:center;gap:12px;cursor:pointer}
-  #destArrow{width:40px;height:40px;flex:none;transition:transform .8s linear}
-  #destMain{font-size:26px;font-weight:700;line-height:1.15}
-  #destMain small{font-size:15px;font-weight:600;margin-left:6px}
-  #destSub,#destName{font-size:13px;color:var(--sub);line-height:1.35}
-  #destName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 110px)}
-  #turnCard{padding:8px 14px;display:none;align-items:center;gap:12px;background:#1a73e8;color:#fff;border-radius:14px;box-shadow:var(--shadow)}
-  #turnIcon{width:44px;height:44px;flex:none;font-size:34px;line-height:44px;text-align:center}
-  #turnIcon svg{width:44px;height:44px;transition:transform .3s}
-  #turnDist{font-size:24px;font-weight:800;line-height:1.1}
-  #turnText{font-size:14px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 110px)}
+  /* 下部：目的地（通り過ぎたエリア側に置く） */
+  :root{--dock:0px; --bot:calc(env(safe-area-inset-bottom) + 30px)}
+  #destCard{position:absolute;left:10px;right:10px;bottom:var(--bot);padding:8px 12px;display:none;align-items:center;gap:10px;cursor:pointer}
+  #destArrow{width:34px;height:34px;flex:none;transition:transform .8s linear}
+  #destMain{font-size:22px;font-weight:700;line-height:1.15;white-space:nowrap}
+  #destMain small{font-size:14px;font-weight:600;margin-left:6px}
+  #destSub{font-size:12.5px;color:var(--sub);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-  #speedBox{left:10px;bottom:calc(env(safe-area-inset-bottom) + 36px);padding:8px 14px;text-align:center;min-width:76px}
+  /* 上部：次の曲がり角（半透明・曲がる側に寄せる） */
+  #turnCard{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;max-width:min(78vw,420px);
+    padding:8px 14px 8px 10px;display:none;align-items:center;gap:10px;background:rgba(26,115,232,.86);color:#fff;
+    border-radius:16px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:left .4s,right .4s,transform .4s}
+  #turnCard.right{left:auto;right:10px}
+  #turnCard.center{left:50%;transform:translateX(-50%)}
+  #turnIcon{width:40px;height:40px;flex:none;font-size:30px;line-height:40px;text-align:center}
+  #turnIcon svg{width:40px;height:40px;transition:transform .3s}
+  #turnDist{font-size:22px;font-weight:800;line-height:1.1}
+  #turnText{font-size:13.5px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  #speedBox{left:10px;bottom:calc(var(--bot) + var(--dock));padding:8px 14px;text-align:center;min-width:76px}
   #speed{font-size:36px;font-weight:800;line-height:1}
   #speedUnit{font-size:12px;color:var(--sub)}
 
-  #status{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 36px);
+  #status{left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + var(--dock));
     padding:6px 12px;font-size:13px;display:none;white-space:nowrap;max-width:calc(100vw - 190px);overflow:hidden;text-overflow:ellipsis}
 
-  #buttons{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 36px);display:flex;flex-direction:column;gap:10px}
+  #buttons{position:absolute;right:10px;bottom:calc(var(--bot) + var(--dock));display:flex;flex-direction:column;gap:10px}
   .btn{width:56px;height:56px;border:none;border-radius:16px;background:var(--panel);color:var(--text);
-    box-shadow:var(--shadow);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+    box-shadow:var(--shadow);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
   .btn .ic{font-size:20px;line-height:1}
   .btn.on{outline:3px solid var(--accent)}
   #recenter{display:none}
+  .sheetOpen #turnCard{visibility:hidden}
+  /* 音声：ONは青く塗る、OFFは赤い斜線（押せることは変わらないので色は薄くしない） */
+  #voiceBtn.voiceOn{background:var(--accent);color:#fff}
+  #voiceBtn .ic{position:relative}
+  #voiceBtn.voiceOff .ic::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:3px;background:#e53935;border-radius:2px;transform:rotate(-40deg)}
+  #voiceBtn.voiceOff #voiceLabel{color:#e53935}
+  /* 方位磁針（タップで 進行方向が上 ⇄ 北が上） */
+  #compass svg{width:30px;height:30px;transition:transform .3s linear}
+
+  /* 横向き：ボタンは2列、目的地は速度とボタンの間 */
+  @media (orientation:landscape) and (max-height:560px){
+    #buttons{display:grid;grid-template-columns:56px 56px;gap:8px;direction:rtl;bottom:var(--bot)}
+    #buttons .btn{direction:ltr}
+    #speedBox{bottom:var(--bot)}
+    #status{bottom:calc(var(--bot) + var(--dock))}
+    #destCard{left:calc(env(safe-area-inset-left) + 106px);right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
+    #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
+    #sheet{left:calc(50% - 260px);right:calc(50% - 260px)}
+  }
 
   #hint{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;padding:12px 14px;font-size:15px;text-align:center;display:none}
   #hint button{margin-left:10px;font-size:14px;border:none;border-radius:999px;padding:6px 12px;background:#ddd;color:#111}
@@ -111,21 +136,19 @@
 <body>
 <div id="map"></div>
 
-<div id="top">
-  <div id="destCard" class="panel">
-    <svg id="destArrow" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="var(--line)"/><path d="M20 7 L29 27 L20 22 L11 27 Z" fill="#fff"/></svg>
-    <div style="min-width:0">
-      <div id="destMain">--</div>
-      <div id="destSub">目的地まで</div>
-      <div id="destName"></div>
-    </div>
+<div id="turnCard">
+  <div id="turnIcon"></div>
+  <div style="min-width:0">
+    <div id="turnDist">--</div>
+    <div id="turnText"></div>
   </div>
-  <div id="turnCard">
-    <div id="turnIcon"></div>
-    <div style="min-width:0">
-      <div id="turnDist">--</div>
-      <div id="turnText"></div>
-    </div>
+</div>
+
+<div id="destCard" class="panel">
+  <svg id="destArrow" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="var(--line)"/><path d="M20 7 L29 27 L20 22 L11 27 Z" fill="#fff"/></svg>
+  <div style="min-width:0;flex:1">
+    <div id="destMain">--</div>
+    <div id="destSub">目的地まで</div>
   </div>
 </div>
 
@@ -150,9 +173,10 @@
 
 <div id="buttons">
   <button class="btn" id="recenter"><span class="ic">◎</span>現在地</button>
-  <button class="btn" id="voiceBtn"><span class="ic" id="voiceIc">🔊</span><span id="voiceLabel">音声</span></button>
-  <button class="btn" id="orient"><span class="ic">⬆︎</span><span id="orientLabel">進行方向</span></button>
+  <button class="btn" id="voiceBtn"><span class="ic" id="voiceIc">🔊</span><span id="voiceLabel">音声ON</span></button>
+  <button class="btn" id="compass" aria-label="地図の向き"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/><path d="M15 3 L19 15 L11 15 Z" fill="#e53935"/><path d="M15 27 L19 15 L11 15 Z" fill="currentColor" fill-opacity=".55"/><text x="15" y="12.5" font-size="6" font-weight="700" text-anchor="middle" fill="#fff">N</text></svg><span id="orientLabel">進行方向</span></button>
   <button class="btn" id="destBtn"><span class="ic">🏁</span>目的地</button>
+  <button class="btn" id="layerBtn"><span class="ic" id="layerIc">🗺</span><span id="layerLabel">地図</span></button>
   <button class="btn" id="themeBtn"><span class="ic" id="themeIc">🌓</span><span id="themeLabel">自動</span></button>
 </div>
 
@@ -175,7 +199,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.3</div>
+  <div id="ver">v0.4</div>
 </div>
 
 <script>
@@ -186,8 +210,9 @@ const ROUTE_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/
 const GSI_URL   = 'https://msearch.gsi.go.jp/address-search/AddressSearch?q=';
 const PHOTON_URL= 'https://photon.komoot.io/api/';
 const JAPAN_BBOX= '122,20,154,46';
+const PHOTO_URL = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
 const HEADING_MIN_SPEED = 1.5;   // m/s（約5km/h）未満では向きを更新しない
-const CAR_SCREEN_Y = 0.70;       // 自車を画面の上から70%の位置に置く
+const CAR_SCREEN_Y = 0.70;       // 自車を画面の上から70%の位置に置く（横向きは0.62）
 const OFF_ROUTE_M = 50;          // ルートからこれ以上離れたら「外れた」
 const REROUTE_MIN_GAP = 20000;   // 再検索の最短間隔（ms）
 const ARRIVE_M = 30;             // 目的地まで残りこれ以下で到着
@@ -252,7 +277,7 @@ const S={
   headingUp: store.get('headingUp', true), voice: store.get('voice', true),
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
-  theme: store.get('theme', 'auto'),
+  theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
   trip:null, statusHold:false,
   lastFix:0, prevFix:null, pickingDest:false, demo:false
@@ -293,8 +318,10 @@ function fanfare(){
   });
 }
 function renderVoice(){
-  document.getElementById('voiceIc').textContent=S.voice?'🔊':'🔇';
-  document.getElementById('voiceLabel').textContent=S.voice?'音声':'消音';
+  const b=document.getElementById('voiceBtn');
+  b.classList.toggle('voiceOn',S.voice); b.classList.toggle('voiceOff',!S.voice);
+  document.getElementById('voiceIc').textContent=S.voice?'🔊':'🔈';
+  document.getElementById('voiceLabel').textContent=S.voice?'音声ON':'音声OFF';
 }
 document.getElementById('voiceBtn').onclick=()=>{
   S.voice=!S.voice; store.set('voice',S.voice); renderVoice(); unlockAudio();
@@ -317,6 +344,12 @@ const destMarker=new maplibregl.Marker({element:flagEl, anchor:'bottom-left', of
 
 function emptyLine(){ return {type:'Feature',geometry:{type:'LineString',coordinates:[]}}; }
 map.on('load', ()=>{
+  // 写真地図（地理院タイル）。文字ラベルより下、道路より上に差し込む
+  const firstSymbol=(map.getStyle().layers||[]).find(l=>l.type==='symbol');
+  map.addSource('photo',{type:'raster',tiles:[PHOTO_URL],tileSize:256,maxzoom:18,
+    attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル（シームレス空中写真）</a>'});
+  map.addLayer({id:'photo',type:'raster',source:'photo',layout:{visibility:S.layer==='photo'?'visible':'none'}},
+    firstSymbol?firstSymbol.id:undefined);
   map.addSource('route',{type:'geojson',data:emptyLine()});
   map.addLayer({id:'route-casing',type:'line',source:'route',
     paint:{'line-color':'#ffffff','line-width':11},layout:{'line-cap':'round','line-join':'round'}});
@@ -381,9 +414,10 @@ function animateTo(p, hd, dur){
 }
 function moveCamera(p, hd, dur){
   if(S.interacting) return;
-  const h=map.getContainer().clientHeight;
-  const opts={center:p, bearing:S.headingUp?hd:0, pitch:S.headingUp?40:0,
-    padding:{top:Math.max(0,(CAR_SCREEN_Y-0.5)*2*h),bottom:0,left:0,right:0},
+  const h=map.getContainer().clientHeight, land=innerWidth>innerHeight;
+  const y=land?0.62:CAR_SCREEN_Y;
+  const opts={center:p, bearing:S.headingUp?hd:0, pitch:S.headingUp?(land?50:40):0,
+    padding:{top:Math.max(0,(y-0.5)*2*h),bottom:0,left:0,right:0},
     duration:dur, easing:t=>t};
   if(S.autoZoom) opts.zoom=zoomForSpeed(S.speedKmh||0);
   map.easeTo(opts);
@@ -451,6 +485,8 @@ function updateTurnCard(){
   const m=S.nextMan;
   if(!m || !S.progress || S.arrived || !S.route){ card.style.display='none'; return; }
   card.style.display='flex';
+  card.classList.toggle('right', !m.icon && m.angle>20);
+  card.classList.toggle('center', !!m.icon || Math.abs(m.angle)<=20);
   document.getElementById('turnDist').textContent=fmtDist(Math.max(0,m.along-S.progress.along));
   document.getElementById('turnText').textContent=m.label;
   const ic=document.getElementById('turnIcon');
@@ -583,9 +619,9 @@ function updateDest(){
   const src=map.getSource && map.getSource('destline');
   if(!S.dest){ card.style.display='none'; if(src) src.setData(emptyLine()); return; }
   card.style.display='flex';
-  document.getElementById('destName').textContent=S.dest.name||'';
+  const name=S.dest.name?S.dest.name+'・':'';
   const main=document.getElementById('destMain'), sub=document.getElementById('destSub');
-  if(!S.pos){ main.textContent='--'; sub.textContent='現在地を待っています'; return; }
+  if(!S.pos){ main.textContent='--'; sub.textContent=name+'現在地を待っています'; return; }
   const d=distance(S.pos,S.dest.p), b=bearing(S.pos,S.dest.p), diff=angleDiff(b,S.heading);
   const moving=S.speedKmh!=null && S.speedKmh/3.6>=HEADING_MIN_SPEED;
   const dirTxt=`${absDir(b)}${moving?' / '+relDir(diff):''}`;
@@ -593,17 +629,25 @@ function updateDest(){
     const remain=Math.max(0,S.route.total-S.progress.along);
     const sec=S.route.duration*(remain/Math.max(1,S.route.total));
     main.innerHTML=`${fmtDist(remain)}<small>${fmtDur(sec)}・${fmtClock(new Date(Date.now()+sec*1000))}着</small>`;
-    sub.textContent=`直線 ${fmtDist(d)}・${dirTxt}`;
+    sub.textContent=`${name}直線 ${fmtDist(d)}・${dirTxt}`;
   }else{
-    main.textContent=fmtDist(d);
-    sub.textContent=`直線距離・${dirTxt}`;
+    main.innerHTML=`${fmtDist(d)}<small>直線</small>`;
+    sub.textContent=`${name}${dirTxt}`;
   }
   document.getElementById('destArrow').style.transform=`rotate(${b-map.getBearing()}deg)`;
   if(src) src.setData({type:'Feature',geometry:{type:'LineString',coordinates:[S.pos,S.dest.p]}});
   if(S.nextMan) updateTurnCard();
 }
-map.on('rotate',()=>{ if(S.dest&&S.pos){
-  document.getElementById('destArrow').style.transform=`rotate(${bearing(S.pos,S.dest.p)-map.getBearing()}deg)`; }});
+map.on('rotate',()=>{
+  document.querySelector('#compass svg').style.transform=`rotate(${-map.getBearing()}deg)`;
+  if(S.dest&&S.pos) document.getElementById('destArrow').style.transform=`rotate(${bearing(S.pos,S.dest.p)-map.getBearing()}deg)`;
+});
+// 下の目的地カードの高さぶん、縦向きでは速度とボタンを持ち上げる
+new ResizeObserver(()=>{
+  const c=document.getElementById('destCard');
+  const hgt=c.style.display==='none'?0:c.offsetHeight+8;
+  document.documentElement.style.setProperty('--dock',hgt+'px');
+}).observe(document.getElementById('destCard'));
 document.getElementById('destCard').onclick=()=>openSheet();   // 上のカードをタップしても検索が開く
 
 // ============ 目的地の検索 ============
@@ -651,20 +695,38 @@ document.getElementById('results').onclick=e=>{
 // ============ 音声入力（対応ブラウザのみマイクボタンを出す） ============
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
-  const mic=document.getElementById('micBtn'); mic.style.display='flex';
-  let rec=null;
+  const mic=document.getElementById('micBtn'), q=document.getElementById('q');
+  const PH='施設名・住所で検索';
+  const ERR={'not-allowed':'マイクが許可されていません','service-not-allowed':'この画面では音声入力が使えません',
+    'no-speech':'声が聞き取れませんでした','audio-capture':'マイクが使えません','network':'音声認識の通信に失敗しました'};
+  let rec=null, timer=null, gotText=false;
+  // 状態をこちらで必ず戻す（ブラウザから終了の知らせが来なくても固まらないように）
+  function finish(msg){
+    clearTimeout(timer); timer=null;
+    if(rec){ const r=rec; rec=null; r.onresult=r.onerror=r.onend=null; try{ r.abort(); }catch(e){} }
+    mic.classList.remove('listening');
+    q.placeholder=msg||PH;
+    if(msg) setTimeout(()=>{ if(q.placeholder===msg) q.placeholder=PH; },3000);
+    if(gotText && q.value.trim()) doSearch();
+    gotText=false;
+  }
   mic.onclick=()=>{
-    if(rec){ rec.stop(); return; }
+    if(rec){ finish(); return; }       // 赤丸をもう一度押したら止める
     try{
-      rec=new SR(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=1;
-      const q=document.getElementById('q');
+      rec=new SR(); rec.lang='ja-JP'; rec.interimResults=true; rec.continuous=false; rec.maxAlternatives=1;
+      gotText=false; q.value='';
       mic.classList.add('listening'); q.placeholder='お話しください…';
-      rec.onresult=e=>{ let t=''; for(const r of e.results) t+=r[0].transcript; q.value=t; };
-      rec.onerror=()=>{};
-      rec.onend=()=>{ mic.classList.remove('listening'); q.placeholder='施設名・住所で検索'; rec=null;
-        if(q.value.trim()) doSearch(); };
+      rec.onresult=e=>{
+        let t=''; for(const r of e.results) t+=r[0].transcript;
+        q.value=t; gotText=!!t.trim();
+        clearTimeout(timer); timer=setTimeout(()=>finish(),2000);   // 話し終わって2秒で確定
+        if(e.results[e.results.length-1].isFinal) finish();
+      };
+      rec.onerror=e=>finish(ERR[e.error]||('音声入力エラー：'+e.error));
+      rec.onend=()=>finish();
       rec.start();
-    }catch(e){ rec=null; mic.classList.remove('listening'); }
+      timer=setTimeout(()=>finish(gotText?'':'声が聞き取れませんでした'),8000);  // 何も来なければ8秒で終了
+    }catch(e){ finish('音声入力を開始できませんでした'); }
   };
 }
 
@@ -672,13 +734,13 @@ if(SR){
 function openSheet(){
   setPicking(false);
   document.getElementById('sheet').style.display='flex';
-  document.getElementById('top').style.visibility='hidden';
+  document.body.classList.add('sheetOpen');
   document.getElementById('clearDest').style.display=S.dest?'':'none';
   document.getElementById('destBtn').classList.add('on');
 }
 function closeSheet(){
   document.getElementById('sheet').style.display='none';
-  document.getElementById('top').style.visibility='visible';
+  document.body.classList.remove('sheetOpen');
   document.getElementById('destBtn').classList.remove('on');
 }
 document.getElementById('destBtn').onclick=()=>{
@@ -691,7 +753,7 @@ document.getElementById('clearDest').onclick=()=>{ closeSheet(); setDest(null); 
 function setPicking(on){
   S.pickingDest=on;
   document.getElementById('hint').style.display=on?'block':'none';
-  document.getElementById('top').style.visibility=on?'hidden':'visible';
+  document.body.classList.toggle('sheetOpen',on);
   document.getElementById('destBtn').classList.toggle('on',on);
 }
 document.getElementById('hintCancel').onclick=()=>setPicking(false);
@@ -704,9 +766,8 @@ document.getElementById('recenter').onclick=()=>{ S.overviewUntil=0; setFollow(t
 
 function renderOrient(){
   document.getElementById('orientLabel').textContent=S.headingUp?'進行方向':'北が上';
-  document.querySelector('#orient .ic').textContent=S.headingUp?'⬆︎':'N';
 }
-document.getElementById('orient').onclick=()=>{
+document.getElementById('compass').onclick=()=>{
   S.headingUp=!S.headingUp; store.set('headingUp',S.headingUp); renderOrient();
   if(S.pos && S.follow) moveCamera(S.pos,S.heading,600);
   else map.easeTo({bearing:S.headingUp?S.heading:0,pitch:S.headingUp?40:0,duration:600});
@@ -720,6 +781,7 @@ function applyTheme(){
   if(S.theme==='auto'){ const ll=S.pos||[139.767,35.681]; dark=sunAltitude(new Date(),ll[1],ll[0]) < -2; }
   else dark = S.theme==='dark';
   document.documentElement.classList.toggle('dark',dark);
+  document.documentElement.classList.toggle('photo',S.layer==='photo');
   document.querySelector('meta[name=theme-color]').content=dark?'#101418':'#ffffff';
   const [ic,lb]=THEMES[S.theme];
   document.getElementById('themeIc').textContent=ic; document.getElementById('themeLabel').textContent=lb;
@@ -728,6 +790,18 @@ document.getElementById('themeBtn').onclick=()=>{
   S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme]; store.set('theme',S.theme); applyTheme();
 };
 applyTheme(); setInterval(applyTheme,60000);
+
+function renderLayer(){
+  const ph=S.layer==='photo';
+  document.getElementById('layerIc').textContent=ph?'🛰':'🗺';
+  document.getElementById('layerLabel').textContent=ph?'写真':'地図';
+  if(map.getLayer && map.getLayer('photo')) map.setLayoutProperty('photo','visibility',ph?'visible':'none');
+  applyTheme();
+}
+document.getElementById('layerBtn').onclick=()=>{
+  S.layer=S.layer==='photo'?'map':'photo'; store.set('layer',S.layer); renderLayer();
+};
+renderLayer();
 
 // ============ ステータス ============
 function setStatus(msg){ const el=document.getElementById('status'); el.textContent=msg; el.style.display=msg?'block':'none'; }
