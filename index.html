@@ -205,7 +205,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.4.2</div>
+  <div id="ver">v0.4.3</div>
 </div>
 
 <script>
@@ -291,9 +291,38 @@ const S={
 if(Array.isArray(S.dest)) S.dest={p:S.dest,name:''};
 
 // ============ 音（読み上げ・効果音） ============
-let audioCtx=null;
-function unlockAudio(){   // iPhoneはボタンを押したタイミングで音を解禁する必要がある
-  try{ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); audioCtx.resume(); }catch(e){}
+// iPhoneはWeb Audioの音が消音モードで止められるので、ファンファーレはWAVを作って<audio>で鳴らす
+let fanfareEl=null, audioUnlocked=false;
+function makeFanfareWav(){
+  const sr=22050, notes=[[523.25,0,.14],[659.25,.14,.14],[783.99,.28,.14],[1046.5,.42,.5],[783.99,.95,.12],[1046.5,1.07,.9]];
+  const len=Math.ceil(sr*2.1), pcm=new Float32Array(len);
+  notes.forEach(([f,s,d])=>{
+    const a=Math.floor(s*sr), n=Math.floor((d+.05)*sr);
+    for(let i=0;i<n && a+i<len;i++){
+      const t=i/sr, env=Math.min(1,t/.02)*Math.exp(-t*4.5/d);
+      const ph=(t*f)%1, tri=4*Math.abs(ph-.5)-1;      // 三角波
+      pcm[a+i]+=tri*env*.35;
+    }
+  });
+  const buf=new ArrayBuffer(44+len*2), v=new DataView(buf);
+  const w=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4,36+len*2,true); w(8,'WAVE'); w(12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true);
+  v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++) v.setInt16(44+i*2, Math.max(-1,Math.min(1,pcm[i]))*32767, true);
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function unlockAudio(){   // ボタンを押したタイミングで音を解禁しておく（iPhoneの決まり）
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{
+    if(!fanfareEl){ fanfareEl=new Audio(makeFanfareWav()); fanfareEl.preload='auto'; }
+    if(!audioUnlocked){
+      fanfareEl.muted=true;
+      const p=fanfareEl.play();
+      const done=()=>{ fanfareEl.pause(); fanfareEl.currentTime=0; fanfareEl.muted=false; audioUnlocked=true; };
+      if(p&&p.then) p.then(done).catch(()=>{ fanfareEl.muted=false; }); else done();
+    }
+  }catch(e){}
   try{ if('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance('')); }catch(e){}
 }
 let jaVoice=null;
@@ -314,14 +343,8 @@ function speak(text, {urgent=false}={}){
   }catch(e){}
 }
 function fanfare(){
-  if(!S.voice || !audioCtx) return;
-  const t0=audioCtx.currentTime+0.05;
-  [[523.25,0,.14],[659.25,.14,.14],[783.99,.28,.14],[1046.5,.42,.5],[783.99,.95,.12],[1046.5,1.07,.9]].forEach(([f,s,d])=>{
-    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
-    o.type='triangle'; o.frequency.value=f;
-    g.gain.setValueAtTime(0,t0+s); g.gain.linearRampToValueAtTime(.25,t0+s+.02); g.gain.exponentialRampToValueAtTime(.001,t0+s+d);
-    o.connect(g).connect(audioCtx.destination); o.start(t0+s); o.stop(t0+s+d+.05);
-  });
+  if(!S.voice || !fanfareEl) return;
+  try{ fanfareEl.muted=false; fanfareEl.currentTime=0; const p=fanfareEl.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
 }
 function renderVoice(){
   const b=document.getElementById('voiceBtn');
@@ -591,7 +614,7 @@ function arrive(){
   document.getElementById('arriveStats').innerHTML=st.map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join('');
   document.getElementById('arrive').style.display='flex';
   fanfare();
-  setTimeout(()=>speak('目的地に到着しました。おつかれさまでした！',{urgent:true}), S.voice&&audioCtx?1900:0);
+  setTimeout(()=>speak('目的地に到着しました。おつかれさまでした！',{urgent:true}), S.voice&&fanfareEl?2000:0);
   confetti();
 }
 function confetti(){
