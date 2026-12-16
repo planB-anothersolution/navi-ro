@@ -308,6 +308,12 @@
     <label class="toggle"><input type="checkbox" id="poiVoiceChk"><span>近づいたら音声で知らせる（「まもなく左側、◯◯です」）</span></label>
     <div class="seg" id="poiBaseSeg"><button data-base="500">500m</button><button data-base="1000">1km</button><button data-base="2000">2km</button></div>
     <p class="note" style="margin-top:6px">先を探す距離。時速60km以上で2倍、90km以上で3倍に自動で伸ばします</p>
+    <h3>デモ走行</h3>
+    <p class="note" style="margin-top:0">設定を閉じたときの地図の真ん中から走り出します。目的地を先に決めておくと、そこまでのルートを走ります</p>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="pill" id="demoHere">ここからデモ走行</button>
+      <button class="pill" id="demoStop">デモをやめてGPSに戻る</button>
+    </div>
     <h3>地図の保存と通信量</h3>
     <label class="toggle"><input type="checkbox" id="prefetchChk"><span>ルート沿いの地図を先に保存する（山の中の圏外対策）</span></label>
     <div class="stats" id="netStats">--</div>
@@ -335,7 +341,7 @@
   <p>地図の上を自車が進みます。<br>運転中は画面を操作しないでください。</p>
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
-  <div id="ver">v0.8.2</div>
+  <div id="ver">v0.8.3</div>
 </div>
 
 <script>
@@ -529,7 +535,7 @@ const S={
   follow:true, autoZoom:true, interacting:false, overviewUntil:0,
   dest: store.get('dest', null),
   theme: store.get('theme', 'auto'), layer: store.get('layer', 'map'),
-  poiCats: Object.assign({conv:true,fuel:true,food:true,mall:true},store.get('poiCats',{})), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), poiVoice: store.get('poiVoice',true), pois:[],
+  poiCats: Object.assign({conv:true,fuel:true,food:true,mall:false},store.get('poiCats',{})), poiBase: store.get('poiBase',1000), poiOpen: store.get('poiOpen',true), poiVoice: store.get('poiVoice',true), pois:[],
   color: store.get('color','#1a73e8'), prefetch: store.get('prefetch',true), fast:false, parkingShown:null, meter: store.get('meter','digital'),
   mode: store.get('mode','car'), marker: store.get('marker','mode'), customIcon: store.get('customIcon',null), melody: store.get('melody','fanfare'),
   route:null, routeFetching:false, lastRouteFetch:0, offCount:0, progress:null, arrived:false, nextMan:null,
@@ -631,7 +637,7 @@ renderVoice();
 
 // ============ 地図 ============
 const map=new maplibregl.Map({
-  container:'map', style:STYLE_URL, center:[139.767,35.681], zoom:5, maxPitch:60,
+  container:'map', style:STYLE_URL, center:store.get('lastPos',[139.767,35.681]), zoom:store.get('lastPos',null)?15:5, maxPitch:60,
   attributionControl:{compact:true, customAttribution:'ルート: OSRM (FOSSGIS) / 検索: 国土地理院・Photon'}
 });
 map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
@@ -714,6 +720,7 @@ function onFix(lon, lat, gpsHeading, gpsSpeed, accuracy){
   const dur = S.prevFix ? Math.min(1500, Math.max(300, now-S.prevFix.t)) : 0;
   const first=!S.prevFix;
   S.prevFix={p,t:now}; S.lastFix=Date.now(); S.accuracy=accuracy;
+  if(!S.demo && Date.now()-(S.lastPosSaved||0)>30000){ S.lastPosSaved=Date.now(); store.set('lastPos',p); }
   S.speedKmh = spd==null?null:spd*3.6;
   updateSpeedUI(); maybeFetchLimit(p); checkFast(); applyParking();
   setTimeout(()=>{ maybeFetchPoi(); renderPoi(); },0);
@@ -1558,32 +1565,48 @@ async function keepAwake(){ try{ if('wakeLock' in navigator) await navigator.wak
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
 
 // ============ スタート ============
-document.getElementById('goGps').onclick=()=>{
-  document.getElementById('start').style.display='none'; keepAwake(); unlockAudio();
+let gpsWatch=null;
+function startGps(){
   if(!('geolocation' in navigator)){ setStatus('この端末では位置情報が使えません'); return; }
   setStatus('GPSを探しています…');
-  navigator.geolocation.watchPosition(
+  gpsWatch=navigator.geolocation.watchPosition(
     p=>onFix(p.coords.longitude,p.coords.latitude,p.coords.heading,p.coords.speed,p.coords.accuracy),
     e=>setStatus(e.code===1?'位置情報が許可されていません（設定から許可してください）':'GPSを取得できません'),
     {enableHighAccuracy:true, maximumAge:0, timeout:20000});
+}
+document.getElementById('goGps').onclick=()=>{
+  document.getElementById('start').style.display='none'; keepAwake(); unlockAudio(); startGps();
 };
 document.getElementById('goDemo').onclick=()=>{
-  document.getElementById('start').style.display='none'; keepAwake(); unlockAudio(); startDemo();
+  document.getElementById('start').style.display='none'; keepAwake(); unlockAudio(); startDemo(map.getCenter().toArray());
 };
 
-// ============ デモ走行 ============
-const DEMO_LOOP=[[139.7600,35.6852],[139.7609,35.6787],[139.7590,35.6745],[139.7525,35.6766],
-                 [139.7460,35.6810],[139.7480,35.6900],[139.7560,35.6905],[139.7610,35.6880]];
-const demo={path:null,loop:true,i:0,p:null,t:0,speedUp:1};
+// ============ デモ走行（地図の真ん中から。目的地があればルートに沿って） ============
+const demo={path:null,loop:true,i:0,p:null,t:0,speedUp:1,timer:null};
 function demoUseRoute(){
   if(!S.route) return;
   demo.path=S.route.coords; demo.loop=false; demo.i=0; demo.p=demo.path[0].slice();
 }
-function startDemo(){
+function demoLoopAround(c){   // 目的地が無いときは、出発点の周りを四角く回る（約400m四方）
+  const dLat=200/110540, dLon=200/(111320*Math.cos(c[1]*rad));
+  return [[c[0],c[1]],[c[0]+dLon,c[1]],[c[0]+dLon,c[1]-2*dLat],[c[0]-dLon,c[1]-2*dLat],[c[0]-dLon,c[1]]];
+}
+function resetMotion(){   // 別の場所から走り始めるので、位置と進み具合をいったん消す
+  if(anim) cancelAnimationFrame(anim.raf);
+  S.pos=null; S.prevFix=null; S.progress=null; S.route=null; S.nextMan=null; S.arrived=false; S.trip=null;
+  S.speedKmh=null; S.pois=[]; poiQ.at=null; poiQ.key=''; drawRoute(); updateTurnCard(); endDR();
+  document.getElementById('arrive').style.display='none';
+}
+function startDemo(from){
+  stopDemoTimer();
+  if(gpsWatch!=null){ navigator.geolocation.clearWatch(gpsWatch); gpsWatch=null; }
+  resetMotion();
   S.demo=true;
-  demo.path=DEMO_LOOP; demo.loop=true; demo.i=0; demo.p=DEMO_LOOP[0].slice();
-  if(!S.dest){ S.dest={p:[139.7454,35.6586],name:'東京タワー（デモ）'}; destMarker.setLngLat(S.dest.p).addTo(map); }
-  setInterval(()=>{
+  demo.path=demoLoopAround(from); demo.loop=true; demo.i=0; demo.p=from.slice(); demo.t=0;
+  if(S.dest) destMarker.setLngLat(S.dest.p).addTo(map);
+  else toast('目的地を決めると、ルートに沿って走ります');
+  setFollow(true);
+  demo.timer=setInterval(()=>{
     demo.t++;
     const n=demo.path.length;
     const atEnd=!demo.loop && demo.i>=n-1;
@@ -1600,7 +1623,18 @@ function startDemo(){
     const hd=distance(demo.p,next)>0.5?bearing(demo.p,next):S.heading;
     onFix(demo.p[0],demo.p[1],hd,kmh/3.6,5);
   },1000);
+  renderDemoBtns();
 }
+function stopDemoTimer(){ if(demo.timer){ clearInterval(demo.timer); demo.timer=null; } }
+function stopDemo(){
+  stopDemoTimer(); S.demo=false; resetMotion(); startGps(); renderDemoBtns(); toast('GPSに戻りました');
+}
+function renderDemoBtns(){
+  const b=document.getElementById('demoStop'); if(b) b.style.display=S.demo?'':'none';
+}
+document.getElementById('demoHere').onclick=()=>{ closeSettings(); unlockAudio(); keepAwake(); startDemo(map.getCenter().toArray()); };
+document.getElementById('demoStop').onclick=()=>{ closeSettings(); stopDemo(); };
+renderDemoBtns();
 </script>
 </body>
 </html>
