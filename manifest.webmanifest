@@ -1,6 +1,6 @@
 {
-  "name": "カーナビもどき",
-  "short_name": "カーナビもどき",
+  "name": "ナビ郎",
+  "short_name": "ナビ郎",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
