@@ -100,7 +100,8 @@
   .btn.on{outline:3px solid var(--accent)}
   #recenter{display:none}
   /* 自分のアイコン（モードの絵・画像） */
-  .me{width:86px;height:86px;position:relative;cursor:pointer}
+  /* 注意：地図のマーカー要素に position を指定しない（MapLibreの絶対配置を上書きして、位置がずれる） */
+  .me{width:86px;height:86px;cursor:pointer}
   .me .badge{position:absolute;inset:9px;border-radius:50%;background:var(--meBg,#fff);border:3.5px solid var(--meLine,#1a73e8);outline:2px solid #fff;display:flex;align-items:center;justify-content:center;
     color:var(--meFg,#1a73e8);box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden}
   .me .badge svg{width:56px;height:56px}
@@ -160,10 +161,7 @@
   #poi.moving .poiRow.R .ds{order:-1;text-align:left}
   /* 地図のピン */
   .parkPin{width:30px;height:30px;border-radius:7px;background:#1565c0;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;
-    position:relative;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);font-family:Arial,sans-serif}
-  .parkPin b{font-size:20px;line-height:1}
-  .parkPin i{position:absolute;right:-7px;bottom:-7px;background:#f9a825;color:#111;font-style:normal;font-weight:800;font-size:11px;border-radius:50%;width:17px;height:17px;
-    display:flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+    cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);font-family:Arial,sans-serif;font-size:20px;font-weight:700;line-height:1}
   .poiPin{display:flex;flex-direction:column;align-items:center;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
   .pinHead{background:#fff;border:3px solid var(--accent);border-radius:12px;padding:3px;display:flex}
   .pinHead .pic.hasLogo{width:34px;height:34px;padding:0}
@@ -201,6 +199,21 @@
   .dark #turnCard{background:var(--accent);box-shadow:var(--shadow),0 0 0 1px rgba(0,0,0,.35)}
   #q::placeholder{color:var(--sub);opacity:1}
   .dark #q::placeholder{color:#9ba4ae}
+  /* お店・駐車場の情報カード */
+  #info{left:10px;right:76px;bottom:calc(var(--bot) + var(--dock));padding:12px 12px 10px;display:none;flex-direction:column;gap:8px;border-radius:18px;max-width:440px;z-index:5}
+  .infoHead{display:flex;align-items:center;gap:10px}
+  .infoHead b{display:block;font-size:18px;line-height:1.25}
+  #infoSub{font-size:12.5px;color:var(--sub)}
+  #infoPic .pic.hasLogo{width:44px;height:44px;border-radius:10px} #infoPic .pIcon svg{width:36px;height:36px}
+  #infoClose{background:var(--hl);color:var(--text);width:34px;height:34px}
+  #infoRows{display:flex;flex-direction:column;gap:5px;font-size:14px}
+  #infoRows div{display:flex;gap:8px;align-items:baseline}
+  #infoRows div>span:first-child{flex:none;width:4.5em;color:var(--sub);font-size:12.5px}
+  #infoRows a{color:var(--accent);font-weight:700;text-decoration:none}
+  .ohBadge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:800;margin-right:6px}
+  .ohBadge.open{background:#2e7d32;color:#fff} .ohBadge.closed{background:#757575;color:#fff} .ohBadge.soon{background:#ef6c00;color:#fff}
+  .infoBtns{display:flex;gap:8px}
+  #infoGo{background:var(--accent);color:var(--onAccent)}
   #toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.9);padding:10px 18px;border-radius:999px;
     background:rgba(0,0,0,.72);color:#fff;font-size:16px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -268,6 +281,7 @@
     #poi{top:auto;bottom:calc(var(--bot) + 118px);width:220px}
     #destCard{left:calc(env(safe-area-inset-left) + 128px)}
     #status{bottom:calc(var(--bot) + var(--dock))}
+    #info{left:calc(50% - 220px);right:auto;width:440px;bottom:var(--bot)}
     #destCard{right:calc(env(safe-area-inset-right) + 140px);max-width:460px;margin:0 auto}
     #turnCard{top:calc(env(safe-area-inset-top) + 8px)}
     #sheet{left:calc(50% - 280px);right:calc(50% - 280px);max-height:calc(100% - 20px)}
@@ -327,6 +341,12 @@
 </div>
 <div id="status" class="panel abs"></div>
 <div id="toast"></div>
+<div id="info" class="panel abs">
+  <div class="infoHead"><span id="infoPic"></span><div style="min-width:0;flex:1"><b id="infoName"></b><span id="infoSub"></span></div>
+    <button class="round" id="infoClose" aria-label="閉じる"></button></div>
+  <div id="infoRows"></div>
+  <div class="infoBtns"><button class="pill" id="infoGo">ここへ行く</button></div>
+</div>
 
 <div id="buttons">
   <button class="btn" id="recenter" aria-label="現在地に戻る"></button>
@@ -391,7 +411,7 @@
   <button id="goGps">スタート（GPS）</button>
   <button id="goDemo">デモ走行で試す</button>
  <div id="fatal"></div>
-  <div id="ver">v0.9 <small>（タップで最新版に更新）</small></div>
+  <div id="ver">v0.9.1 <small>（タップで最新版に更新）</small></div>
 </div>
 
 <script>
@@ -766,7 +786,7 @@ canvas.addEventListener('touchend',()=>{S.interacting=false;},{passive:true});
 map.on('dragstart',e=>{ if(e.originalEvent){ S.overviewUntil=0; setFollow(false); } });
 map.on('zoomstart',e=>{ if(e.originalEvent) S.autoZoom=false; });
 map.on('click',e=>{
-  if(!S.pickingDest) return;
+  if(!S.pickingDest){ tapMapPoi(e); return; }
   setDest({p:[e.lngLat.lng,e.lngLat.lat], name:'地図で選んだ地点'}); setPicking(false);
 });
 
@@ -1014,7 +1034,7 @@ async function maybeFetchParking(c){
     park.list=(js.elements||[]).map(e=>{
       const t=e.tags||{}, p=e.type==='node'?[e.lon,e.lat]:(e.center?[e.center.lon,e.center.lat]:null);
       if(!p || /^(private|customers|no|permit|residents)$/.test(t.access||'') || t.fee==='no') return null;
-      return {p,id:e.type+e.id,name:t.name||t.operator||'コインパーキング',cap:t.capacity||''};
+      return {p,id:e.type+e.id,name:t.name||t.operator||'コインパーキング',cat:'park',tags:t};
     }).filter(Boolean);
   }catch(e){}
   finally{ park.busy=false; }
@@ -1024,9 +1044,9 @@ function syncParkPins(list){
   for(const [id,m] of park.pins) if(!keep.has(id)){ m.remove(); park.pins.delete(id); }
   for(const o of list){
     if(park.pins.has(o.id)) continue;
-    const el=document.createElement('div'); el.className='parkPin'; el.innerHTML='<b>P</b><i>¥</i>';
+    const el=document.createElement('div'); el.className='parkPin'; el.textContent='P';
     el.title=o.name;
-    el.addEventListener('click',ev=>{ ev.stopPropagation(); setDest({p:o.p,name:o.name}); toast(`${o.name}を目的地にしました`); });
+    el.addEventListener('click',ev=>{ ev.stopPropagation(); showInfo({...o,full:o.name}); });
     park.pins.set(o.id,new maplibregl.Marker({element:el}).setLngLat(o.p).addTo(map));
   }
 }
@@ -1180,7 +1200,7 @@ async function maybeFetchPoi(){
         t.amenity==='restaurant'?'family':t.amenity==='cafe'?'cafe':(t.shop==='chemist'||t.shop==='pharmacy')?'drug':
         (t.highway==='rest_area'||t.highway==='services')?'rest':t.shop==='supermarket'?'super':'mall';
       const name=t['brand:ja']||t['name:ja']||t.brand||t.name||POI_CATS[cat].name;
-      return p&&{p,cat,name,full:t['name:ja']||t.name||name,id:e.type+e.id,qid:t['brand:wikidata']||''};
+      return p&&{p,cat,name,full:t['name:ja']||t.name||name,id:e.type+e.id,qid:t['brand:wikidata']||'',tags:t};
     }).filter(Boolean);
     loadLogos(S.pois.map(o=>o.qid));
   }catch(e){}
@@ -1216,7 +1236,7 @@ function syncPins(list){
     if(!m){
       const el=document.createElement('div'); el.className='poiPin';
       el.innerHTML=`<div class="pinHead">${picHtml(o)}</div><div class="pinTail"></div>`;
-      el.addEventListener('click',ev=>{ ev.stopPropagation(); setDest({p:o.p,name:o.full}); toast(`${o.name}を目的地にしました`); });
+      el.addEventListener('click',ev=>{ ev.stopPropagation(); showInfo(o); });
       m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(o.p).addTo(map);
       poiPins.set(o.id,m);
     }
@@ -1270,8 +1290,119 @@ function renderPoi(force){
 document.getElementById('poiList').onclick=e=>{
   const r=e.target.closest('.poiRow[data-i]'); if(!r) return;
   const o=poiShown[+r.dataset.i]; if(!o) return;
-  setDest({p:o.p,name:o.full}); toast(`${o.name}を目的地にしました`);
+  showInfo(o);
 };
+
+// ============ 情報カード（お店・駐車場・地図上のお店） ============
+const DOW=['Su','Mo','Tu','We','Th','Fr','Sa'];
+function expandDays(s){
+  const out=new Set();
+  for(const part of s.split(',')){
+    const [a,b]=part.split('-').map(x=>DOW.indexOf(x.trim()));
+    if(a<0) continue;
+    if(b==null||b<0){ out.add(a); continue; }
+    for(let d=a;;d=(d+1)%7){ out.add(d); if(d===b) break; }
+  }
+  return [...out];
+}
+function hm(m){ m=((m%1440)+1440)%1440; return `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`; }
+function fmtLeft(min){ const h=Math.floor(min/60), m=min%60; return h?`${h}時間${m?m+'分':''}`:`${m}分`; }
+// OpenStreetMapの営業時間（よくある書き方だけ）→ 今の状態
+function openStatus(oh, now=new Date()){
+  if(!oh) return null;
+  if(/^\s*24\/7\s*$/.test(oh)) return {cls:'open',badge:'営業中',text:'24時間営業',say:'24時間営業です'};
+  const sched={};
+  for(const rule of oh.split(';').map(s=>s.trim()).filter(Boolean)){
+    const m=rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su|PH))*)?\s*(.*)$/);
+    if(!m) return {raw:oh};
+    const days=m[1]?expandDays(m[1].replace(/\s/g,'')):[0,1,2,3,4,5,6], tp=m[2].trim();
+    if(/^(off|closed)$/i.test(tp)){ days.forEach(d=>sched[d]='off'); continue; }
+    const iv=[...tp.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)].map(x=>{ const s=+x[1]*60+ +x[2]; let e=+x[3]*60+ +x[4]; if(e<=s) e+=1440; return [s,e]; });
+    if(!iv.length) return {raw:oh};
+    days.forEach(d=>sched[d]=iv);
+  }
+  const d=now.getDay(), t=now.getHours()*60+now.getMinutes();
+  const today=Array.isArray(sched[d])?sched[d]:[], yest=Array.isArray(sched[(d+6)%7])?sched[(d+6)%7]:[];
+  const cur=today.find(([s,e])=>t>=s&&t<e) || yest.map(([s,e])=>[s-1440,e-1440]).find(([s,e])=>t>=s&&t<e);
+  if(cur){
+    const left=cur[1]-t;
+    if(left<=60) return {cls:'soon',badge:'まもなく閉店',text:`閉店まであと${fmtLeft(left)}（${hm(cur[1])}まで）`,say:`閉店まであと${fmtLeft(left)}です`};
+    return {cls:'open',badge:'営業中',text:`${hm(cur[1])}まで（あと${fmtLeft(left)}）`,say:`営業中、${hm(cur[1])}までです`};
+  }
+  for(let k=0;k<8;k++){
+    const dd=(d+k)%7, list=Array.isArray(sched[dd])?sched[dd]:[];
+    const nx=list.map(x=>x[0]).filter(s=>k>0||s>t).sort((a,b)=>a-b)[0];
+    if(nx!=null){
+      const left=k*1440+nx-t, off=sched[d]==='off';
+      const when=k===0?`${hm(nx)}に開店`:k===1?`明日 ${hm(nx)}に開店`:`${['日','月','火','水','木','金','土'][dd]}曜 ${hm(nx)}に開店`;
+      return {cls:'closed',badge:off?'本日定休':'営業時間外',text:`${when}（あと${fmtLeft(left)}）`,say:off?`本日は定休日です`:`開店まであと${fmtLeft(left)}です`};
+    }
+  }
+  return {raw:oh};
+}
+function addrOf(t){
+  if(!t) return '';
+  if(t['addr:full']) return t['addr:full'];
+  const a=[t['addr:province'],t['addr:city'],t['addr:suburb'],t['addr:quarter'],t['addr:neighbourhood'],t['addr:block_number'],t['addr:housenumber']].filter(Boolean);
+  return a.join('');
+}
+const CAT_LABEL={conv:'コンビニ',fuel:'ガソリンスタンド',ev:'EV充電',fast:'ファストフード',family:'レストラン',cafe:'カフェ',drug:'ドラッグストア',rest:'SA・道の駅',super:'スーパー',mall:'ショッピングモール',park:'コインパーキング'};
+function etaMin(o){   // 今の移動手段での目安（ルート上ならその道のり、それ以外は直線×1.3）
+  if(!S.pos) return null;
+  const dist=o.ahead>0?o.ahead:distance(S.pos,o.p)*1.3;
+  const kmh=Math.max(1,M().profile==='car'?30:M().demo[0]);
+  return {dist, min:Math.max(1,Math.round(dist/(kmh*1000/60)))};
+}
+let infoCur=null;
+function showInfo(o){
+  infoCur=o;
+  const t=o.tags||{}, el=document.getElementById('info');
+  document.getElementById('infoPic').innerHTML=o.cat==='park'?'<span class="parkPin" style="display:flex">P</span>':(POI_CATS[o.cat]?picHtml(o):'');
+  document.getElementById('infoName').textContent=o.full||o.name;
+  const side=o.side?(o.side==='L'?'進行方向の左側':'進行方向の右側'):'';
+  document.getElementById('infoSub').textContent=[CAT_LABEL[o.cat]||o.kind||'',side].filter(Boolean).join('・');
+  const rows=[];
+  const st=openStatus(t.opening_hours);
+  if(st&&st.badge) rows.push(['営業',`<span class="ohBadge ${st.cls}">${st.badge}</span>${escapeHtml(st.text)}`]);
+  else if(st&&st.raw) rows.push(['営業時間',escapeHtml(st.raw)]);
+  if(o.cat==='park'){
+    if(t.charge) rows.push(['料金',escapeHtml(t.charge)]);
+    if(t.capacity) rows.push(['台数',escapeHtml(t.capacity)+'台']);
+    if(t.maxstay) rows.push(['最大',escapeHtml(t.maxstay)]);
+  }
+  const eta=etaMin(o);
+  if(eta) rows.push(['所要時間',`約${eta.min}分（${fmtDist(eta.dist)}・${M().name}の目安）`]);
+  const ad=addrOf(t); if(ad) rows.push(['住所',escapeHtml(ad)]);
+  const ph=t.phone||t['contact:phone']; if(ph) rows.push(['電話',`<a href="tel:${escapeHtml(ph.replace(/[^0-9+]/g,''))}">${escapeHtml(ph)}</a>`]);
+  if(o.loading) rows.push(['','<span style="color:var(--sub)">くわしい情報を調べています…</span>']);
+  document.getElementById('infoRows').innerHTML=rows.map(([k,v])=>`<div><span>${k}</span><span>${v}</span></div>`).join('');
+  el.style.display='flex';
+  // 読み上げは「店名」と「いま大事なこと」だけ
+  if(!o.loading && !o._said){ o._said=true; speak(`${o.full||o.name}。${st&&st.say?st.say+'。':''}`,{urgent:true}); }
+}
+function hideInfo(){ document.getElementById('info').style.display='none'; infoCur=null; }
+document.getElementById('infoClose').innerHTML=ICON.close;
+document.getElementById('infoClose').onclick=hideInfo;
+document.getElementById('infoGo').onclick=()=>{ const o=infoCur; if(!o) return; hideInfo(); setDest({p:o.p,name:o.full||o.name}); toast(`${o.name}へ向かいます`); };
+// 地図そのものに描かれているお店のアイコン（コメダ珈琲など）をタップしたとき
+async function tapMapPoi(e){
+  let feats=[];
+  try{ const p=e.point; feats=map.queryRenderedFeatures([[p.x-14,p.y-14],[p.x+14,p.y+14]]).filter(f=>f.sourceLayer==='poi' && (f.properties['name:ja']||f.properties.name)); }catch(_){}
+  if(!feats.length){ if(infoCur) hideInfo(); return; }
+  const f=feats[0], pr=f.properties, name=pr['name:ja']||pr['name:nonlatin']||pr.name;
+  const p=f.geometry&&f.geometry.type==='Point'?f.geometry.coordinates:[e.lngLat.lng,e.lngLat.lat];
+  const o={p,name,full:name,cat:'',kind:(pr.subclass||pr.class||'').replace(/_/g,' '),tags:{},loading:true,id:'tap'+name};
+  showInfo(o);
+  // 同じ名前の近くのお店をOpenStreetMapから探して、営業時間・住所・電話を足す
+  try{
+    const q=`[out:json][timeout:10];nwr(around:80,${p[1].toFixed(6)},${p[0].toFixed(6)})["name"="${name.replace(/"/g,'\\"')}"];out center tags 1;`;
+    const js=await (await fetch(OVERPASS_URL+encodeURIComponent(q))).json();
+    const el=(js.elements||[])[0];
+    o.tags=el?el.tags:{}; o.loading=false;
+    if(el&&el.tags['brand:wikidata']){ o.qid=el.tags['brand:wikidata']; }
+  }catch(_){ o.loading=false; }
+  if(infoCur===o) showInfo(o);
+}
 
 // ============ 案内文の組み立て ============
 const MOD={ 'uturn':{a:0,t:'Uターン',icon:'↩️'}, 'sharp right':{a:135,t:'右方向'}, 'right':{a:90,t:'右方向'},

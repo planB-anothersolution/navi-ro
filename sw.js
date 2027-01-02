@@ -2,7 +2,7 @@
 // ・アプリ本体：ネット優先（更新をすぐ反映）、圏外ならキャッシュ
 // ・地図タイル／写真タイル／地図ライブラリ：キャッシュ優先（同じ道は通信しない）
 // ・それ以外（ルート検索など）：そのまま通すが通信量だけ数える
-const VER = 'v0.9';
+const VER = 'v0.9.1';
 const APP = 'navi-ro-app-' + VER;
 const TILES = 'navi-ro-tiles-v1';
 const PHOTO = 'navi-ro-photo-v1';
